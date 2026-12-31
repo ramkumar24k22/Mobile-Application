@@ -203,20 +203,20 @@ function inferDifficulty(labels) {
 function isEnglishText(text = '') {
   const s = String(text || '').trim();
   if (!s) return true;
-  // Exclude common non-English scripts (CJK, Hiragana/Katakana, Hangul, Cyrillic, Arabic, Devanagari, Thai, Hebrew, Greek)
-  if (/[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(s)) {
+  // Strictly exclude Chinese/CJK, fullwidth punctuation, Hiragana/Katakana, Hangul, Cyrillic, Arabic, Devanagari, Thai, Hebrew
+  if (/[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3000-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/.test(s)) {
     return false;
   }
   const letters = s.match(/\p{L}/gu) || [];
   if (!letters.length) return true;
   const latinLetters = s.match(/[A-Za-z]/g) || [];
-  return latinLetters.length / letters.length >= 0.8;
+  return latinLetters.length / letters.length >= 0.85;
 }
 
-async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 18 }) {
+async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 40 }) {
   const selectedLangs = languages.length ? languages : ['Java', 'JavaScript'];
   const langKey = selectedLangs.slice().sort().join('|');
-  const cacheKey = `en::${langKey}::${label}::${q.trim().toLowerCase()}`;
+  const cacheKey = `en-strict::${langKey}::${label}::${q.trim().toLowerCase()}`;
 
   const cached = githubCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
@@ -288,11 +288,18 @@ async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 
       seen.add(item.id);
       const repoName = repoFromApiUrl(item.repository_url);
       const rawBody = (item.body || '').replace(/\s+/g, ' ').trim();
-      // Keep only English-language repositories and issues
-      if (!isEnglishText(repoName) || !isEnglishText(item.title) || !isEnglishText(rawBody.slice(0, 240))) {
+      const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean);
+      const authorLogin = item.user?.login || 'community';
+      // Strictly keep only English-language repositories, titles, descriptions, labels, and authors
+      if (
+        !isEnglishText(repoName) ||
+        !isEnglishText(item.title) ||
+        !isEnglishText(rawBody) ||
+        !isEnglishText(authorLogin) ||
+        labelNames.some((lb) => !isEnglishText(lb))
+      ) {
         continue;
       }
-      const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean);
       mergedItems.push({
         id: `GH-${item.number}`,
         githubId: item.id,
@@ -554,7 +561,9 @@ app.get('/api/saved-issues', (req, res) => {
     map.set(saved.id, { ...saved, bookmarked: true });
   }
 
-  let items = [...map.values()];
+  let items = [...map.values()].filter(
+    (i) => isEnglishText(i.repo) && isEnglishText(i.title) && isEnglishText(i.description)
+  );
   if (q.trim()) {
     const query = q.trim().toLowerCase();
     items = items.filter(
@@ -901,30 +910,35 @@ app.post('/api/readiness-check', async (req, res) => {
   }
 });
 
-// API: Student-Friendly AI Mentor Assistant Chatbot
+// API: Student-Friendly Context-Aware AI Mentor Assistant Chatbot
 app.post('/api/assistant/chat', async (req, res) => {
   const message = String(req.body?.message || '').trim();
   if (!message) {
     return res.status(400).json({ error: 'Please type a question for the AI Mentor.' });
   }
 
+  const context = req.body?.context || {};
   const store = readStore();
   const studentName = (store.profile?.name || 'there').split(/\s+/)[0];
-  const preferredLangs = store.profile?.preferredLanguages || ['Java', 'JavaScript', 'React.js'];
+  const preferredLangs = Array.isArray(context.preferredLanguages) && context.preferredLanguages.length
+    ? context.preferredLanguages
+    : store.profile?.preferredLanguages || ['Java', 'JavaScript', 'React.js'];
+  const activeView = String(context.activeView || 'dashboard');
   const q = message.toLowerCase();
 
   let reply = '';
   let code = '';
   let suggestions = [
+    'My progress summary',
     'How do I make my first PR?',
-    'How to fix merge conflicts?',
-    'Suggest a branch name',
-    'How does PR XP work?',
+    'Fork vs Clone',
+    'Check my PR title: feat: add dark mode',
   ];
   let poweredBy = 'FirstPR AI Mentor';
 
-  // Detect PR title check intent and delegate to Java PrReadinessAnalyzer
-  const prTitleMatch = message.match(/(?:check|analyze|review)\s+(?:my\s+)?pr(?:\s+title)?[:\s]+(.+)/i);
+  const prTitleMatch = message.match(/(?:check|analyze|review|score)\s+(?:my\s+)?pr(?:\s+title)?[:\s]+(.+)/i);
+  const branchMatch = message.match(/(?:suggest|generate|make)\s+(?:a\s+)?branch(?:\s+name)?(?:\s+for)?[:\s]+(.+)/i);
+
   if (prTitleMatch && prTitleMatch[1]) {
     const prTitle = prTitleMatch[1].trim();
     const payload = {
@@ -941,70 +955,135 @@ app.post('/api/assistant/chat', async (req, res) => {
       analysis = fallbackAnalyzePr(payload);
     }
     poweredBy = analysis.analyzedBy || 'Java PrReadinessAnalyzer';
-    reply = `I ran your PR title through the **Java PR Analyzer**!\n\n• **Score:** ${analysis.score}/100 (${analysis.grade})\n• **Suggested Commit:** \`${analysis.suggestedCommit}\`\n• **Suggested Branch:** \`${analysis.suggestedBranch}\`\n\nTip: ${(analysis.suggestions && analysis.suggestions[0]) || 'Looks great — ready to push!'}`;
+    reply = `I ran your PR title through the **Java PR Analyzer**!\n\n• **Score:** ${analysis.score}/100 (${analysis.grade})\n• **Suggested Commit:** ${analysis.suggestedCommit}\n• **Suggested Branch:** ${analysis.suggestedBranch}\n\nNext tip: ${(analysis.suggestions && analysis.suggestions[0]) || 'Looks great — ready to push!'}`;
     code = `git checkout -b ${analysis.suggestedBranch}`;
-    suggestions = ['Explain Conventional Commits', 'How to push my branch?', 'How to write a good PR description?'];
-  } else if (/first\s*pr|first\s*pull|start\s*contribut|how\s+to\s+contribut/.test(q)) {
-    reply = `Awesome choice, ${studentName}! Here's the easiest 4-step path to ship your first PR:\n\n1. Open **Explore Issues** and pick a \`good first issue\` matching ${preferredLangs.join(', ')}.\n2. **Fork** the repo on GitHub and **clone** your fork locally.\n3. Create a clean branch, make one small focused fix, and commit with a clear message.\n4. **Push** your branch and click **Compare & pull request** on GitHub (add \`Closes #issue-number\`).`;
-    code = 'git checkout -b fix/my-first-pr && git push -u origin fix/my-first-pr';
-    suggestions = ['Explain Git branching', 'Check my PR title: feat: add dark mode', 'How to write a good PR description?'];
-  } else if (/merge\s*conflict|conflict/.test(q)) {
-    reply = `Don't panic — merge conflicts happen to every developer! Here's the calm 3-step fix:\n\n1. Sync your fork with upstream \`main\` so you have the latest code.\n2. Open the conflicted file and look for \`<<<<<<<\`, \`=======\`, and \`>>>>>>>\` markers.\n3. Keep the correct code, remove the markers, then stage and commit!`;
+    suggestions = ['Explain Conventional Commits', 'How to write a good PR description?', 'How to push my branch?'];
+  } else if (branchMatch && branchMatch[1]) {
+    const topic = branchMatch[1].trim();
+    const payload = { title: topic, branch: '', description: '', testsAdded: false, issueLinked: false };
+    let analysis;
+    try {
+      analysis = await callJavaService('/java/analyze-pr', 'POST', payload);
+    } catch {
+      analysis = fallbackAnalyzePr(payload);
+    }
+    poweredBy = analysis.analyzedBy || 'Java PrReadinessAnalyzer';
+    reply = `Here's a clean branch name for **${topic}** generated by our Java utility:`;
+    code = `git checkout -b ${analysis.suggestedBranch}`;
+    suggestions = [`Check my PR title: ${analysis.suggestedCommit}`, 'How to push my branch?', 'How to fix merge conflicts?'];
+  } else if (/progress|my\s+stats|my\s+xp|how\s+am\s+i\s+doing|summary/.test(q)) {
+    const merged = store.contributions.filter((c) => c.status === 'Merged').length;
+    const open = store.contributions.filter((c) => c.status === 'Open').length;
+    const drafts = store.contributions.filter((c) => c.status === 'Draft').length;
+    const saved = new Set([
+      ...store.issues.filter((i) => i.bookmarked).map((i) => i.id),
+      ...(store.savedIssues || []).map((i) => i.id),
+    ]).size;
+    let metrics;
+    try {
+      metrics = await callJavaService('/java/streak', 'POST', { merged, open, drafts, bookmarked: saved });
+    } catch {
+      metrics = fallbackStreak({ merged, open, drafts, bookmarked: saved });
+    }
+    poweredBy = metrics.computedBy || 'Java ContributorMetricsEngine';
+    const goal = store.profile?.goalPrs || 5;
+    reply = `Here's your live progress snapshot, **${studentName}**!\n\n• **Tier:** ${metrics.tier} (${metrics.xp} XP · ${metrics.progressPercent}% to next level)\n• **Streak:** ${metrics.streakDays} days\n• **Pull Requests:** ${merged} merged, ${open} open, ${drafts} draft (Goal: ${goal})\n• **Saved Issues:** ${saved} bookmarked\n• **Focus Languages:** ${preferredLangs.join(', ')}`;
+    suggestions = ['Recommend an issue for me', 'Check my PR title: feat: update readme', 'How does PR XP work?'];
+  } else if (/recommend|which\s+issue|suggest\s+an?\s+issue|best\s+issue/.test(q)) {
+    const lowerPref = preferredLangs.map((l) => l.toLowerCase().replace('.js', ''));
+    const matching = store.issues.filter((i) =>
+      lowerPref.some((l) => i.language.toLowerCase().includes(l))
+    );
+    const pick = matching[0] || store.issues[0];
+    reply = pick
+      ? `Based on your preferred languages (**${preferredLangs.join(', ')}**), I recommend starting with:\n\n• **${pick.title}**\n• **Repo:** ${pick.repo} (${pick.language} · ${pick.difficulty})\n• **Est. Time:** ~${pick.estimatedMinutes} min\n\nOpen **Explore Issues** to search live English-only GitHub issues!`
+      : 'Head to **Explore Issues** and pick a **good first issue** matching your selected languages.';
+    code = `git clone https://github.com/${pick ? pick.repo : 'owner/repo'}.git`;
+    suggestions = ['How do I make my first PR?', 'Suggest a branch name for: fix issue', 'My progress summary'];
+  } else if (/fork\s+vs\s+clone|difference.*fork.*clone/.test(q)) {
+    reply = `Great question, ${studentName}! Here's the simple difference:\n\n• **Fork:** Creates your personal copy of someone else's repo on **GitHub** (in the cloud).\n• **Clone:** Downloads a repository from GitHub onto your **computer** so you can edit it in VS Code.`;
+    code = 'git clone https://github.com/<your-username>/<repo-name>.git';
+    suggestions = ['How do I sync my fork?', 'Explain Git branching', 'Pull request vs Issue'];
+  } else if (/pr\s+vs\s+issue|pull\s+request\s+vs\s+issue/.test(q)) {
+    reply = `• **Issue:** A task, bug report, or feature request describing *what* needs to be done.\n• **Pull Request (PR):** Your proposed *code change* that solves an issue — maintainers review it and merge it into the project!`;
+    suggestions = ['How do I make my first PR?', 'How to write a good PR description?'];
+  } else if (/rebase\s+vs\s+merge|rebase/.test(q)) {
+    reply = `Both combine changes from another branch:\n\n• **git merge:** Preserves exact commit history with a merge commit (safest for beginners!).\n• **git rebase:** Replays your commits on top of the latest branch for a clean linear history (never rebase shared branches).`;
     code = 'git fetch upstream && git merge upstream/main';
-    suggestions = ['What is git stash?', 'Explain Git branching', 'How to sync my fork?'];
-  } else if (/branch|checkout|switch/.test(q)) {
-    reply = `Branches keep your changes safely separated from \`main\`!\n\nUse clean kebab-case prefixes:\n• \`feat/\` for new features\n• \`fix/\` for bug fixes\n• \`docs/\` for documentation\n• \`test/\` for unit tests`;
-    code = 'git checkout -b feat/student-profile-card';
-    suggestions = ['How to push my branch?', 'Check my PR title: docs: improve setup guide', 'How to fix merge conflicts?'];
-  } else if (/commit|conventional/.test(q)) {
-    reply = `Maintainers love **Conventional Commits** because they make history super readable:\n\n• \`feat: add language filter chips\`\n• \`fix: resolve button contrast on mobile\`\n• \`docs: clarify Node.js installation steps\`\n• \`test: add edge case checks for Trie\``;
-    code = 'git commit -m "feat(ui): add responsive issue cards"';
-    suggestions = ['Check my PR title: feat: add search bar', 'How to push my branch?', 'What should my PR description say?'];
-  } else if (/stash/.test(q)) {
-    reply = `\`git stash\` temporarily saves your uncommitted edits so you can switch branches or pull updates without losing work. Bring them back anytime with \`git stash pop\`.`;
-    code = 'git stash && git pull origin main && git stash pop';
     suggestions = ['How to fix merge conflicts?', 'Explain Git branching'];
+  } else if (/undo|reset|revert|mistake|unstage/.test(q)) {
+    reply = `No worries — Git makes undoing mistakes super safe:\n\n• **Undo last commit (keep edits):** \`git reset --soft HEAD~1\`\n• **Unstage a file:** \`git restore --staged <file>\`\n• **Undo edits in a file:** \`git restore <file>\``;
+    code = 'git reset --soft HEAD~1';
+    suggestions = ['What is git stash?', 'How to fix merge conflicts?'];
+  } else if (/status|diff|log/.test(q)) {
+    reply = `Three everyday commands every open-source contributor uses:\n\n• **git status:** See modified & staged files\n• **git diff:** Inspect line-by-line changes\n• **git log --oneline -n 5:** View recent commit history`;
+    code = 'git status && git diff';
+    suggestions = ['Explain Conventional Commits', 'How to push my branch?'];
+  } else if (/eaddrinuse|port\s*3000|404|503|429|cors|error|debug|failed/.test(q)) {
+    reply = `Quick debugging checklist for **FirstPR**:\n\n• **EADDRINUSE / 404 on new route:** Restart with \`.\\start.ps1\` — it automatically clears stale processes on ports 3000 & 8081.\n• **429 Rate Limit:** Add \`GITHUB_TOKEN\` inside \`.env\` and restart.\n• **503 GitHub unreachable:** Check internet access and hit **Retry**.`;
+    code = '.\\start.ps1';
+    suggestions = ['How to set GITHUB_TOKEN?', 'My progress summary'];
+  } else if (/first\s*pr|first\s*pull|start\s*contribut|how\s+to\s+contribut/.test(q)) {
+    reply = `Awesome goal, ${studentName}! Follow this 4-step path:\n\n1. Open **Explore Issues** and pick an English **good first issue** in ${preferredLangs.join(', ')}.\n2. **Fork** the repo on GitHub and **clone** your fork locally.\n3. Create a clean branch, make one focused fix, and commit.\n4. **Push** and open your PR with \`Closes #issue-number\`.`;
+    code = 'git checkout -b fix/my-first-pr && git push -u origin fix/my-first-pr';
+    suggestions = ['Fork vs Clone', 'Check my PR title: feat: add dark mode', 'How to write a good PR description?'];
+  } else if (/merge\s*conflict|conflict/.test(q)) {
+    reply = `Don't panic — every developer solves merge conflicts!\n\n1. Sync your fork with \`upstream/main\`.\n2. Open the conflicted file and remove \`<<<<<<<\`, \`=======\`, \`>>>>>>>\` after keeping the right code.\n3. Stage and commit the resolved file.`;
+    code = 'git fetch upstream && git merge upstream/main';
+    suggestions = ['What is git stash?', 'Undo last commit safely', 'Rebase vs Merge'];
+  } else if (/branch|checkout|switch/.test(q)) {
+    reply = `Always work on a dedicated branch instead of \`main\`!\n\n• **feat/** new features\n• **fix/** bug fixes\n• **docs/** documentation\n• **test/** unit tests`;
+    code = 'git checkout -b feat/student-profile-card';
+    suggestions = ['Suggest a branch name for: fix navbar bug', 'How to push my branch?'];
+  } else if (/commit|conventional/.test(q)) {
+    reply = `Use **Conventional Commits** for clean, maintainer-friendly history:\n\n• **feat:** add language filter chips\n• **fix:** resolve button contrast on mobile\n• **docs:** clarify Node.js setup steps\n• **test:** cover empty input edge cases`;
+    code = 'git commit -m "feat(ui): add responsive issue cards"';
+    suggestions = ['Check my PR title: feat: add search bar', 'How to push my branch?'];
+  } else if (/stash/.test(q)) {
+    reply = `**git stash** safely shelves your uncommitted edits so you can switch branches or pull updates, then restores them with **git stash pop**.`;
+    code = 'git stash && git pull origin main && git stash pop';
+    suggestions = ['Undo last commit safely', 'How to fix merge conflicts?'];
   } else if (/sync|upstream|pull|fetch/.test(q)) {
-    reply = `To keep your fork up to date with the original project:\n\n1. Add the original repo as \`upstream\` (once).\n2. Fetch and merge \`upstream/main\` into your local \`main\`.`;
+    reply = `Keep your fork updated with the original project by adding **upstream** once and merging **upstream/main**:`;
     code = 'git remote add upstream https://github.com/ORIGINAL/REPO.git && git fetch upstream && git merge upstream/main';
-    suggestions = ['How to fix merge conflicts?', 'How do I make my first PR?'];
+    suggestions = ['How to fix merge conflicts?', 'Fork vs Clone'];
   } else if (/java|spring|maven|junit|oop/.test(q)) {
-    reply = `Great Java tip for open source, ${studentName}! Beginner-friendly Java PRs are often:\n\n• Adding clear **Javadoc** comments to public methods\n• Writing **JUnit** tests for edge cases (null/empty inputs)\n• Improving input validation and readable exception messages\n\nRemember to run \`mvn test\` or \`javac\` before pushing!`;
+    reply = `Great Java open-source tip, ${studentName}! Starter Java PRs often include:\n\n• Adding clear **Javadoc** comments\n• Writing **JUnit** edge-case tests (null / empty inputs)\n• Improving input validation & exception messages\n\nCompile and run checks locally before pushing!`;
     code = 'javac -d out src/*.java && java -cp out Main';
-    suggestions = ['How do I make my first PR?', 'React.js starter ideas', 'Explain Conventional Commits'];
+    suggestions = ['Recommend an issue for me', 'React.js starter ideas'];
   } else if (/react|hook|usestate|useeffect|jsx|component/.test(q)) {
-    reply = `React.js tip! Keep components small, focused, and easy to review:\n\n• Use \`useState\` for UI state and \`useEffect\` for side effects/API calls\n• Always handle **loading**, **error**, and **empty** states\n• Keep props descriptive and add \`key\` props to mapped lists`;
+    reply = `React.js best practices for clean PRs:\n\n• Keep components small and single-purpose\n• Always handle **loading**, **error**, and **empty** UI states\n• Include stable \`key\` props when rendering lists`;
     code = 'const [loading, setLoading] = useState(false);';
-    suggestions = ['HTML & CSS accessibility tips', 'JavaScript tip for beginners', 'How to write a good PR description?'];
+    suggestions = ['HTML & CSS accessibility tips', 'JavaScript tip for beginners'];
   } else if (/html|css|tailwind|responsive|a11y|accessibility/.test(q)) {
-    reply = `UI & Accessibility PRs are one of the best ways to earn your first merge!\n\n• Use semantic tags (\`<main>\`, \`<nav>\`, \`<article>\`, \`<button>\`)\n• Always include \`aria-label\` on icon buttons and \`alt\` on images\n• Test mobile (\`375px\`), tablet (\`768px\`), and desktop (\`1280px\`) layouts with Tailwind utilities (\`sm:\`, \`md:\`, \`lg:\`).`;
+    reply = `UI & Accessibility PRs are great first contributions!\n\n• Use semantic tags (\`main\`, \`nav\`, \`article\`, \`button\`)\n• Add \`aria-label\` on icon buttons and \`alt\` on images\n• Check mobile (375px), tablet (768px), and desktop (1280px) views.`;
     code = '<button aria-label="Save issue" class="px-3 py-1.5 rounded-md">Save</button>';
     suggestions = ['React.js starter ideas', 'How do I make my first PR?'];
   } else if (/javascript|node|express|api|async|fetch/.test(q)) {
-    reply = `JavaScript / Express tip:\n\n• Always wrap \`await fetch(...)\` in \`try / catch\` and check \`res.ok\`\n• Never expose API keys or \`GITHUB_TOKEN\` in frontend code — keep them in \`.env\` on the Express backend\n• Validate user inputs on the server before saving!`;
+    reply = `JavaScript & Express best practices:\n\n• Wrap \`await fetch()\` in **try / catch** and verify \`res.ok\`\n• Keep secrets like \`GITHUB_TOKEN\` inside \`.env\` on the server\n• Validate all incoming request payloads before saving.`;
     code = 'if (!res.ok) throw new Error(`HTTP ${res.status}`);';
-    suggestions = ['How to set GITHUB_TOKEN?', 'React.js starter ideas', 'Explain Conventional Commits'];
-  } else if (/token|env|rate\s*limit|github\s*api|503|429/.test(q)) {
-    reply = `To avoid GitHub API rate limits (60 req/hr unauthenticated → 5,000 req/hr authenticated):\n\n1. Copy \`.env.example\` to \`.env\` in the \`FirstPR/\` folder.\n2. Create a read-only Personal Access Token on GitHub.\n3. Add \`GITHUB_TOKEN=your_token\` inside \`.env\` and restart with \`.\\start.ps1\`.\n\nYour token stays strictly server-side and is never sent to the browser!`;
+    suggestions = ['How to set GITHUB_TOKEN?', 'Debug 404 or 503 error'];
+  } else if (/token|env|rate\s*limit|github\s*api/.test(q)) {
+    reply = `Boost GitHub API limits from **60/hr → 5,000/hr**:\n\n1. Copy \`.env.example\` to \`.env\` inside \`FirstPR/\`.\n2. Add \`GITHUB_TOKEN=your_read_only_token\`.\n3. Restart with \`.\\start.ps1\`.`;
     code = 'Copy-Item .env.example .env';
-    suggestions = ['How do I make my first PR?', 'Explain Git branching'];
-  } else if (/xp|tier|streak|badge|score|level/.test(q)) {
-    reply = `FirstPR's **Java ContributorMetricsEngine** calculates your progress automatically:\n\n• **Merged PR:** +150 XP\n• **Open PR:** +60 XP\n• **Draft PR:** +25 XP\n• **Saved Issue:** +10 XP\n\nTiers: Explorer (0) → Rising Contributor (300) → Open Source Regular (600) → Core Maintainer (1000+).`;
-    suggestions = ['How do I make my first PR?', 'Check my PR title: feat: add profile photo'];
+    suggestions = ['Debug 404 or 503 error', 'How do I make my first PR?'];
+  } else if (/xp|tier|streak|badge|level/.test(q)) {
+    reply = `FirstPR's **Java ContributorMetricsEngine** awards XP:\n\n• **Merged PR:** +150 XP\n• **Open PR:** +60 XP\n• **Draft PR:** +25 XP\n• **Saved Issue:** +10 XP\n\nTiers: Explorer (0) → Rising (300) → Regular (600) → Maintainer (1000+).`;
+    suggestions = ['My progress summary', 'Recommend an issue for me'];
   } else if (/description|write\s+.*pr|template/.test(q)) {
-    reply = `A great PR description helps maintainers review in 2 minutes:\n\n• **What changed:** 1–2 concise sentences\n• **Why:** reference the issue (\`Closes #123\`)\n• **How tested:** mention browser/unit tests you ran\n• **Screenshots:** attach before/after images for UI edits!`;
-    code = 'Closes #123\n\n- Fixed focus ring contrast on dark buttons\n- Tested on desktop & mobile Chrome';
+    reply = `Write PR descriptions maintainers love:\n\n• **What changed:** 1–2 crisp sentences\n• **Why:** include \`Closes #123\`\n• **Verification:** note tests or browsers checked\n• **Screenshots:** attach before/after for UI updates.`;
+    code = 'Closes #123\n\n- Improved dark mode contrast\n- Verified on desktop & mobile';
     suggestions = ['Check my PR title: fix: button contrast', 'How to push my branch?'];
   } else if (/push/.test(q)) {
-    reply = `Once your changes are committed, push your branch to your fork with \`-u\` so Git remembers the upstream tracking branch:`;
+    reply = `Push your committed branch to your fork with \`-u\` to set upstream tracking:`;
     code = 'git add . && git commit -m "fix: update docs" && git push -u origin fix/update-docs';
-    suggestions = ['How to write a good PR description?', 'How to fix merge conflicts?'];
+    suggestions = ['How to write a good PR description?', 'Undo last commit safely'];
   } else if (/hi|hello|hey|help|who\s+are\s+you/.test(q)) {
-    reply = `Hey ${studentName}! 👋 I'm your **FirstPR AI Mentor**. Ask me anything about:\n\n• Making your first Pull Request\n• Git commands, branches, & merge conflicts\n• **Java**, **HTML**, **CSS**, **JavaScript**, or **React.js** doubts\n• Checking a PR title (try: \`check my PR title: feat: add dark mode\`)!`;
-    suggestions = ['How do I make my first PR?', 'Explain Git branching', 'Java open source tips', 'React.js starter ideas'];
+    reply = `Hey **${studentName}**! 👋 I'm your upgraded **FirstPR AI Mentor** (currently watching **${activeView}**).\n\nI can help with:\n• Live **progress summaries** & **issue recommendations**\n• **PR title checks** & **branch name generation** via Java\n• **Git workflows**, **debugging**, and **${preferredLangs.join(', ')}** doubts!`;
+    suggestions = ['My progress summary', 'Recommend an issue for me', 'Fork vs Clone', 'Check my PR title: feat: add dark mode'];
   } else {
-    reply = `Great question, ${studentName}! While I specialize in open source, Git, PR reviews, and **Java / HTML / CSS / JavaScript / React.js**, here's a quick tip for **"${message.slice(0, 60)}"**:\n\nBreak the problem into the smallest testable step, check the repository's \`README.md\` or \`CONTRIBUTING.md\`, and verify your change locally before opening your PR. Try asking me to review a PR title or explain a Git command!`;
-    suggestions = ['Check my PR title: feat: add search', 'How do I make my first PR?', 'How to fix merge conflicts?', 'React.js starter ideas'];
+    reply = `Great question, **${studentName}**! Here's a quick engineering tip for **"${message.slice(0, 60)}"**:\n\nBreak it into one small testable step, check the project's \`README.md\` or \`CONTRIBUTING.md\`, and verify locally before opening a PR. Try asking me for **"My progress summary"**, **"Recommend an issue for me"**, or **"Check my PR title: feat: ..."**.`;
+    suggestions = ['My progress summary', 'Recommend an issue for me', 'How do I make my first PR?', 'Debug 404 or 503 error'];
   }
 
   res.json({

@@ -339,16 +339,26 @@
   /* ---------- Floating Student AI Mentor Chatbot ---------- */
   const CHAT_STORAGE_KEY = 'firstpr_ai_chat_v1';
 
-  function AIMentorWidget({ studentName, preferredLanguages, onCopy }) {
+  function renderRichText(text) {
+    const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return h('strong', { key: i, style: { color: 'var(--text-primary)' } }, part.slice(2, -2));
+      }
+      return part;
+    });
+  }
+
+  function AIMentorWidget({ studentName, preferredLanguages, activeView, onCopy }) {
     const firstName = String(studentName || 'there').split(/\s+/)[0];
     const [open, setOpen] = useState(false);
     const [input, setInput] = useState('');
     const [thinking, setThinking] = useState(false);
     const [suggestions, setSuggestions] = useState([
-      'How do I make my first PR?',
-      'How to fix merge conflicts?',
+      'My progress summary',
+      'Recommend an issue for me',
+      'Fork vs Clone',
       'Check my PR title: feat: add dark mode',
-      'Java open source tips',
     ]);
     const [messages, setMessages] = useState(() => {
       try {
@@ -394,7 +404,10 @@
         const data = await apiJson('/api/assistant/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text }),
+          body: JSON.stringify({
+            message: text,
+            context: { activeView, preferredLanguages },
+          }),
         });
         setMessages((prev) => [
           ...prev,
@@ -463,7 +476,7 @@
                 'div',
                 null,
                 h('div', { style: { fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem', lineHeight: 1.2 } }, 'FirstPR AI Mentor'),
-                h('div', { style: { fontSize: '0.74rem', color: 'var(--accent-green)' } }, '● Ready to help students')
+                h('div', { style: { fontSize: '0.74rem', color: 'var(--accent-green)' } }, `● Online · ${activeView} · English only`)
               )
             ),
             h(
@@ -480,7 +493,7 @@
               h(
                 'div',
                 { key: m.id, className: `ai-msg ${m.role}` },
-                h('div', null, m.text.replace(/\*\*/g, '')),
+                h('div', null, renderRichText(m.text)),
                 m.code &&
                   h(
                     'div',
@@ -1549,6 +1562,7 @@
       h(AIMentorWidget, {
         studentName: profile?.name || 'Student',
         preferredLanguages: prefs.preferredLanguages,
+        activeView,
         onCopy: copyText,
       }),
       h(
