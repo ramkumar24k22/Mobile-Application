@@ -1,7 +1,9 @@
 const express = require('express');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
+const { execFile } = require('child_process');
 
 // Load environment variables from .env (zero-dependency, keeps GitHub credentials out of source code)
 function loadEnvFile() {
@@ -1259,6 +1261,62 @@ app.get('/api/github/issues', async (req, res) => {
       label,
     });
   }
+});
+
+// API: Real Java Code Execution (local JDK 17 javac + java with strict timeout)
+app.post('/api/code/run-java', (req, res) => {
+  const code = String(req.body?.code || '');
+  if (!code.trim()) {
+    return res.status(400).json({ error: 'Code cannot be empty.' });
+  }
+  if (code.length > 20000) {
+    return res.status(400).json({ error: 'Code is too large (max 20,000 characters).' });
+  }
+
+  const classMatch = code.match(/public\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
+  const className = classMatch ? classMatch[1] : 'Solution';
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'firstpr-java-'));
+  const filePath = path.join(tempDir, `${className}.java`);
+
+  const cleanup = () => {
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {}
+  };
+
+  try {
+    fs.writeFileSync(filePath, code, 'utf8');
+  } catch (err) {
+    cleanup();
+    return res.status(500).json({ error: `Failed to write temp file: ${err.message}` });
+  }
+
+  execFile('javac', [filePath], { timeout: 8000, cwd: tempDir }, (compileErr, _cOut, cStderr) => {
+    if (compileErr) {
+      cleanup();
+      return res.json({
+        ok: false,
+        stage: 'compile',
+        output: cStderr || compileErr.message,
+      });
+    }
+
+    execFile('java', ['-cp', tempDir, className], { timeout: 5000, cwd: tempDir }, (runErr, stdout, stderr) => {
+      cleanup();
+      if (runErr) {
+        return res.json({
+          ok: false,
+          stage: 'runtime',
+          output: stderr || stdout || (runErr.killed ? 'Execution timed out (5s limit).' : runErr.message),
+        });
+      }
+      return res.json({
+        ok: true,
+        stage: 'success',
+        output: stdout || stderr || '(Program exited with no output — add System.out.println(...) to display results.)',
+      });
+    });
+  });
 });
 
 // API: PR Readiness Check (delegates to Java service)
