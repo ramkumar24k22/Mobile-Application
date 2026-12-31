@@ -200,10 +200,23 @@ function inferDifficulty(labels) {
   return 'Intermediate';
 }
 
+function isEnglishText(text = '') {
+  const s = String(text || '').trim();
+  if (!s) return true;
+  // Exclude common non-English scripts (CJK, Hiragana/Katakana, Hangul, Cyrillic, Arabic, Devanagari, Thai, Hebrew, Greek)
+  if (/[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(s)) {
+    return false;
+  }
+  const letters = s.match(/\p{L}/gu) || [];
+  if (!letters.length) return true;
+  const latinLetters = s.match(/[A-Za-z]/g) || [];
+  return latinLetters.length / letters.length >= 0.8;
+}
+
 async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 18 }) {
   const selectedLangs = languages.length ? languages : ['Java', 'JavaScript'];
   const langKey = selectedLangs.slice().sort().join('|');
-  const cacheKey = `${langKey}::${label}::${q.trim().toLowerCase()}`;
+  const cacheKey = `en::${langKey}::${label}::${q.trim().toLowerCase()}`;
 
   const cached = githubCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
@@ -273,12 +286,17 @@ async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 
     for (const item of r.items) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
-      const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean);
+      const repoName = repoFromApiUrl(item.repository_url);
       const rawBody = (item.body || '').replace(/\s+/g, ' ').trim();
+      // Keep only English-language repositories and issues
+      if (!isEnglishText(repoName) || !isEnglishText(item.title) || !isEnglishText(rawBody.slice(0, 240))) {
+        continue;
+      }
+      const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l.name)).filter(Boolean);
       mergedItems.push({
         id: `GH-${item.number}`,
         githubId: item.id,
-        repo: repoFromApiUrl(item.repository_url),
+        repo: repoName,
         title: item.title,
         language: detectIssueLanguage(item, selectedLangs),
         difficulty: inferDifficulty(labelNames),
