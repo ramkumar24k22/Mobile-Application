@@ -213,6 +213,39 @@ function isEnglishText(text = '') {
   return latinLetters.length / letters.length >= 0.85;
 }
 
+async function fetchGitHubJsonWithRetry(url, headers, { timeoutMs = 18000, retries = 1 } = {}) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        const err = new Error(`GitHub API ${res.status}: ${errText.slice(0, 140)}`);
+        err.status = res.status;
+        // Do not retry client errors (400/403/404/422/429)
+        if (res.status >= 400 && res.status < 500) {
+          throw err;
+        }
+        lastErr = err;
+      } else {
+        return await res.json();
+      }
+    } catch (err) {
+      lastErr = err;
+      if (err.status && err.status >= 400 && err.status < 500) {
+        throw err;
+      }
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+    }
+  }
+  throw lastErr || new Error('GitHub API request failed');
+}
+
 async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 40 }) {
   const selectedLangs = languages.length ? languages : ['Java', 'JavaScript'];
   const langKey = selectedLangs.slice().sort().join('|');
@@ -246,37 +279,30 @@ async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 
     queryClauses.push(q.trim());
   }
 
-  // Query each selected language using Promise.allSettled so one slow/rate-limited
-  // request never breaks the entire live GitHub feed.
+  // Query languages sequentially with retry + generous timeout to avoid bursting
+  // GitHub search and triggering "The operation was aborted due to timeout".
   const langQueries = buildLanguageQuery(selectedLangs);
-  const activeLangs = (langQueries.length ? langQueries : ['']).slice(0, 3);
-  const perRequestCount = Math.max(5, Math.min(20, Math.ceil(perPage / Math.max(1, activeLangs.length))));
+  const activeLangs = (langQueries.length ? langQueries : ['']).slice(0, 2);
+  const perRequestCount = Math.max(10, Math.min(25, Math.ceil(perPage / Math.max(1, activeLangs.length))));
 
-  const perLangRequests = activeLangs.map(async (langClause) => {
+  const results = [];
+  let lastErr = null;
+
+  for (const langClause of activeLangs) {
     const parts = langClause ? [...queryClauses, langClause] : [...queryClauses];
     const searchQuery = encodeURIComponent(parts.join(' '));
     const url = `https://api.github.com/search/issues?q=${searchQuery}&sort=updated&order=desc&per_page=${perRequestCount}`;
-
-    const res = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(`GitHub API ${res.status}: ${errText.slice(0, 140)}`);
+    try {
+      const json = await fetchGitHubJsonWithRetry(url, headers, { timeoutMs: 18000, retries: 1 });
+      results.push({ items: json.items || [], totalCount: json.total_count || 0 });
+    } catch (err) {
+      lastErr = err;
     }
-    const json = await res.json();
-    return { items: json.items || [], totalCount: json.total_count || 0 };
-  });
-
-  const settled = await Promise.allSettled(perLangRequests);
-  const fulfilled = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-  if (!fulfilled.length) {
-    const firstErr = settled.find((r) => r.status === 'rejected')?.reason;
-    throw firstErr || new Error('GitHub API request failed');
   }
-  const results = fulfilled;
+
+  if (!results.length) {
+    throw lastErr || new Error('GitHub API request failed');
+  }
   const seen = new Set();
   const mergedItems = [];
   let totalCount = 0;
@@ -845,26 +871,23 @@ app.get('/api/github/repositories', async (req, res) => {
 
   try {
     const langClauses = buildLanguageQuery(languages);
-    const activeClauses = (langClauses.length ? langClauses : ['language:JavaScript']).slice(0, 3);
-    const perReq = Math.max(6, Math.ceil((limit * 2) / activeClauses.length));
+    const activeClauses = (langClauses.length ? langClauses : ['language:JavaScript']).slice(0, 2);
+    const perReq = Math.max(8, Math.ceil((limit * 2) / activeClauses.length));
 
-    const requests = activeClauses.map(async (clause) => {
+    const fulfilled = [];
+    let lastErr = null;
+    for (const clause of activeClauses) {
       const parts = ['good-first-issues:>0', 'archived:false', clause];
       if (q) parts.push(q);
       const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(parts.join(' '))}&sort=stars&order=desc&per_page=${perReq}`;
-      const r = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
-      if (!r.ok) {
-        const errText = await r.text().catch(() => '');
-        throw new Error(`GitHub Repos API ${r.status}: ${errText.slice(0, 140)}`);
+      try {
+        fulfilled.push(await fetchGitHubJsonWithRetry(url, headers, { timeoutMs: 18000, retries: 1 }));
+      } catch (err) {
+        lastErr = err;
       }
-      return await r.json();
-    });
-
-    const settled = await Promise.allSettled(requests);
-    const fulfilled = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
+    }
     if (!fulfilled.length) {
-      const firstErr = settled.find((s) => s.status === 'rejected')?.reason;
-      throw firstErr || new Error('GitHub Repositories API request failed');
+      throw lastErr || new Error('GitHub Repositories API request failed');
     }
 
     const seen = new Set();
