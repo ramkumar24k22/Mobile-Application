@@ -43,6 +43,10 @@
       title: 'Dashboard',
       subtitle: 'Track your open-source progress and next PR',
     },
+    'student-activity': {
+      title: 'Student Activity',
+      subtitle: 'Saved issues, completed learning topics, Git practice & submissions',
+    },
     issues: {
       title: 'Explore Issues',
       subtitle: 'Search, filter, sort, paginate, and save GitHub issues',
@@ -168,6 +172,9 @@
     };
     if (name === 'dashboard') {
       return h('svg', common, h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 1 }), h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 1 }), h('rect', { x: 14, y: 14, width: 7, height: 7, rx: 1 }), h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 1 }));
+    }
+    if (name === 'student-activity') {
+      return h('svg', common, h('path', { d: 'M22 12h-4l-3 9L9 3l-3 9H2' }));
     }
     if (name === 'issues') {
       return h('svg', common, h('circle', { cx: 12, cy: 12, r: 9 }), h('line', { x1: 12, y1: 8, x2: 12, y2: 12 }), h('line', { x1: 12, y1: 16, x2: 12.01, y2: 16 }));
@@ -1012,6 +1019,7 @@
     const navItems = [
       { section: 'Workspace' },
       { id: 'dashboard', label: 'Dashboard' },
+      { id: 'student-activity', label: 'Student Activity' },
       { id: 'issues', label: 'Explore Issues', count: pagination?.totalItems ?? issues.length },
       { section: 'Learn & Build' },
       { id: 'project-guide', label: 'Project Guide' },
@@ -1175,6 +1183,12 @@
             )
           )
         );
+      }
+
+      if (activeView === 'student-activity') {
+        return window.FirstPRStudentActivity
+          ? h(window.FirstPRStudentActivity, { savedCount, contributions, onNavigate: navigate })
+          : h('div', { className: 'card' }, h('p', null, 'Student Activity module failed to load. Refresh the page.'));
       }
 
       if (activeView === 'issues') {
