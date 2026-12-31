@@ -294,6 +294,52 @@
       return jsonResponse({ source: 'github', count: repos.length, repositories: repos });
     }
 
+    if (p.startsWith('/api/github/activity/')) {
+      const user = decodeURIComponent(p.split('/').pop());
+      const ghRes = await origFetch(`https://api.github.com/users/${encodeURIComponent(user)}/events/public?per_page=100`, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!ghRes.ok) return jsonResponse({ error: `GitHub activity returned ${ghRes.status}` }, ghRes.status === 403 ? 429 : 503);
+      const events = await ghRes.json();
+      const list = Array.isArray(events) ? events : [];
+      const dayCounts = new Map();
+      let pushCount = 0; let prCount = 0; let issueCount = 0; let otherCount = 0;
+      for (const ev of list) {
+        const dStr = String(ev.created_at || '').slice(0, 10);
+        if (dStr) dayCounts.set(dStr, (dayCounts.get(dStr) || 0) + 1);
+        if (ev.type === 'PushEvent') pushCount++;
+        else if (ev.type === 'PullRequestEvent' || ev.type === 'PullRequestReviewEvent') prCount++;
+        else if (ev.type === 'IssuesEvent' || ev.type === 'IssueCommentEvent') issueCount++;
+        else otherCount++;
+      }
+      const today = new Date();
+      const heatmap = [];
+      for (let i = 27; i >= 0; i--) {
+        const d = new Date(today);
+        d.setUTCDate(today.getUTCDate() - i);
+        const date = d.toISOString().slice(0, 10);
+        const count = dayCounts.get(date) || 0;
+        heatmap.push({ date, count, level: count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4 });
+      }
+      let liveStreak = 0;
+      for (let i = heatmap.length - 1; i >= 0; i--) {
+        if (heatmap[i].count > 0) liveStreak++;
+        else if (i < heatmap.length - 1) break;
+      }
+      const xp = state.contributions.length * 100 + prCount * 90 + pushCount * 15 + issueCount * 20 + state.savedIssues.length * 10;
+      const tier = xp >= 1000 ? 'Core Maintainer' : xp >= 600 ? 'Open Source Regular' : xp >= 300 ? 'Rising Contributor' : 'First-Time Explorer';
+      const nextTierXp = xp >= 1000 ? 1500 : xp >= 600 ? 1000 : xp >= 300 ? 600 : 300;
+      return jsonResponse({
+        source: 'github-live',
+        username: user,
+        totalEvents: list.length,
+        breakdown: { pushCount, prCount, issueCount, otherCount },
+        liveStreakDays: liveStreak,
+        heatmap,
+        metrics: { xp, tier, nextTierXp, progressPercent: Math.min(100, Math.round((xp * 100) / nextTierXp)), streakDays: liveStreak, computedBy: 'Live GitHub Events API' },
+      });
+    }
+
     if (p.startsWith('/api/github/user/')) {
       const user = decodeURIComponent(p.split('/').pop());
       const ghRes = await origFetch(`https://api.github.com/users/${encodeURIComponent(user)}`, {

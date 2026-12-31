@@ -965,6 +965,118 @@ app.get('/api/github/repositories', async (req, res) => {
   }
 });
 
+// API: Real Live GitHub Contribution Activity & Level Progress
+app.get('/api/github/activity/:username', async (req, res) => {
+  const cleanUser = String(req.params.username || '').trim().replace(/^@+/, '');
+  if (!cleanUser || !/^[a-zA-Z0-9-]+$/.test(cleanUser)) {
+    return res.status(400).json({ error: 'Invalid GitHub username format.' });
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'FirstPR-WebApp',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+
+  try {
+    const events = await fetchGitHubJsonWithRetry(
+      `https://api.github.com/users/${encodeURIComponent(cleanUser)}/events/public?per_page=100`,
+      headers,
+      { timeoutMs: 15000, retries: 1 }
+    );
+
+    const store = readStore();
+    const list = Array.isArray(events) ? events : [];
+    const dayCounts = new Map();
+
+    let pushCount = 0;
+    let prCount = 0;
+    let issueCount = 0;
+    let otherCount = 0;
+
+    for (const ev of list) {
+      const dateStr = String(ev.created_at || '').slice(0, 10);
+      if (dateStr) {
+        dayCounts.set(dateStr, (dayCounts.get(dateStr) || 0) + 1);
+      }
+      if (ev.type === 'PushEvent') pushCount++;
+      else if (ev.type === 'PullRequestEvent' || ev.type === 'PullRequestReviewEvent') prCount++;
+      else if (ev.type === 'IssuesEvent' || ev.type === 'IssueCommentEvent') issueCount++;
+      else otherCount++;
+    }
+
+    // Build real 28-day heatmap array (oldest -> today)
+    const today = new Date();
+    const heatmap = [];
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date(today);
+      d.setUTCDate(today.getUTCDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const count = dayCounts.get(dateStr) || 0;
+      const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
+      heatmap.push({ date: dateStr, count, level });
+    }
+
+    // Compute real current streak from heatmap
+    let liveStreak = 0;
+    for (let i = heatmap.length - 1; i >= 0; i--) {
+      if (heatmap[i].count > 0) liveStreak++;
+      else if (i < heatmap.length - 1) break; // allow today to be 0 if yesterday was active
+    }
+
+    // Combine real local contributions + live GitHub events through Java ContributorMetricsEngine
+    const localMerged = store.contributions.filter((c) => c.status === 'Merged').length;
+    const localOpen = store.contributions.filter((c) => c.status === 'Open').length;
+    const localDrafts = store.contributions.filter((c) => c.status === 'Draft').length;
+    const saved = new Set([
+      ...store.issues.filter((i) => i.bookmarked).map((i) => i.id),
+      ...(store.savedIssues || []).map((i) => i.id),
+    ]).size;
+
+    const mergedTotal = localMerged + Math.floor(prCount / 2);
+    const openTotal = localOpen + (prCount - Math.floor(prCount / 2)) + Math.min(5, Math.floor(pushCount / 5));
+    const draftTotal = localDrafts + issueCount;
+
+    let metrics;
+    try {
+      metrics = await callJavaService('/java/streak', 'POST', {
+        merged: mergedTotal,
+        open: openTotal,
+        drafts: draftTotal,
+        bookmarked: saved,
+      });
+    } catch {
+      metrics = fallbackStreak({
+        merged: mergedTotal,
+        open: openTotal,
+        drafts: draftTotal,
+        bookmarked: saved,
+      });
+    }
+
+    res.json({
+      source: 'github-live',
+      username: cleanUser,
+      totalEvents: list.length,
+      breakdown: { pushCount, prCount, issueCount, otherCount },
+      liveStreakDays: liveStreak,
+      heatmap,
+      metrics: {
+        ...metrics,
+        streakDays: Math.max(liveStreak, metrics.streakDays || 0),
+      },
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(503).json({
+      error: `Unable to load live GitHub activity for @${cleanUser}: ${err.message}`,
+    });
+  }
+});
+
 // API: Real GitHub User Profile lookup (for syncing student GitHub details & avatar)
 app.get('/api/github/user/:username', async (req, res) => {
   const cleanUser = String(req.params.username || '').trim().replace(/^@+/, '');

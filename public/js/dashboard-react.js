@@ -586,6 +586,10 @@
     const [repoSearch, setRepoSearch] = useState('');
     const [reposCached, setReposCached] = useState(false);
 
+    // Live GitHub Contribution Activity state (real heatmap + XP level progress)
+    const [activity, setActivity] = useState(null);
+    const [activityLoading, setActivityLoading] = useState(false);
+
     // Loading & error states
     const [loadingIssues, setLoadingIssues] = useState(true);
     const [issuesError, setIssuesError] = useState('');
@@ -694,6 +698,19 @@
         setProjectGuides(Array.isArray(pgData?.projects) ? pgData.projects : []);
         setContributionSteps(Array.isArray(csData?.steps) ? csData.steps : []);
         setContributions(Array.isArray(cData?.contributions) ? cData.contributions : []);
+
+        // Fetch live GitHub contribution activity & level progress automatically
+        if (ghUser) {
+          setActivityLoading(true);
+          try {
+            const act = await apiJson(`/api/github/activity/${encodeURIComponent(ghUser)}`);
+            setActivity(act);
+          } catch {
+            setActivity(null);
+          } finally {
+            setActivityLoading(false);
+          }
+        }
       } catch (err) {
         setGlobalError(err.message || 'Unable to load dashboard data.');
       }
@@ -993,7 +1010,10 @@
       { id: 'profile', label: 'Profile' },
     ];
 
-    const heatmapLevels = [0, 1, 2, 0, 1, 3, 2, 4, 1, 0, 2, 3, 1, 4, 2, 1, 0, 3, 2, 1, 4, 2, 3, 1, 0, 2, 3, 4];
+    const liveMetrics = activity?.metrics || stats?.metrics || null;
+    const liveHeatmap = Array.isArray(activity?.heatmap) && activity.heatmap.length
+      ? activity.heatmap
+      : Array.from({ length: 28 }, (_, i) => ({ date: `Day ${i + 1}`, count: 0, level: 0 }));
 
     const renderActiveView = () => {
       if (activeView === 'dashboard') {
@@ -1020,9 +1040,9 @@
             h(
               'div',
               { className: 'stat-card' },
-              h('div', { className: 'stat-label' }, h('span', null, 'Contributor XP'), h('span', { className: 'badge badge-blue' }, 'Java Engine')),
-              h('div', { className: 'stat-value' }, stats?.metrics?.xp ?? '—'),
-              h('div', { className: 'stat-sub', style: { color: 'var(--accent-blue)' } }, stats?.metrics?.tier || 'Loading...')
+              h('div', { className: 'stat-label' }, h('span', null, 'Contributor XP'), h('span', { className: 'badge badge-blue' }, activity ? 'Live GitHub' : 'Java Engine')),
+              h('div', { className: 'stat-value' }, liveMetrics?.xp ?? '—'),
+              h('div', { className: 'stat-sub', style: { color: 'var(--accent-blue)' } }, liveMetrics?.tier || 'Loading...')
             ),
             h(
               'div',
@@ -1058,21 +1078,45 @@
               h(
                 'div',
                 { className: 'card' },
-                h('div', { className: 'section-card-head' }, h('h2', null, 'Level Progress'), h('span', { className: 'badge badge-green' }, `${stats?.metrics?.progressPercent ?? 0}%`)),
-                h('p', { style: { marginBottom: '12px' } }, stats?.metrics ? `${stats.metrics.xp} / ${stats.metrics.nextTierXp} XP toward next contributor tier.` : 'Calculating XP...'),
-                h('div', { className: 'progress-track' }, h('div', { className: 'progress-fill', style: { width: `${stats?.metrics?.progressPercent ?? 0}%` } })),
+                h('div', { className: 'section-card-head' }, h('h2', null, 'Level Progress'), h('span', { className: 'badge badge-green' }, `${liveMetrics?.progressPercent ?? 0}%`)),
+                h('p', { style: { marginBottom: '12px' } }, liveMetrics ? `${liveMetrics.xp} / ${liveMetrics.nextTierXp} XP toward next contributor tier.` : 'Calculating XP...'),
+                h('div', { className: 'progress-track' }, h('div', { className: 'progress-fill', style: { width: `${liveMetrics?.progressPercent ?? 0}%` } })),
                 h(
                   'div',
                   { style: { display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '0.82rem', color: 'var(--text-muted)' } },
-                  h('span', null, 'Streak: ', h('strong', { style: { color: 'var(--text-primary)' } }, stats?.metrics ? `${stats.metrics.streakDays} days` : '—')),
-                  h('span', null, stats?.metrics?.computedBy || 'Java 17')
+                  h('span', null, 'Streak: ', h('strong', { style: { color: 'var(--text-primary)' } }, liveMetrics ? `${liveMetrics.streakDays} days` : '—')),
+                  h('span', null, liveMetrics?.computedBy || 'Java 17')
                 )
               ),
               h(
                 'div',
                 { className: 'card' },
-                h('div', { className: 'section-card-head' }, h('h2', null, 'Contribution Activity'), h('span', { className: 'badge' }, 'Last 14 wks')),
-                h('div', { className: 'contrib-grid' }, heatmapLevels.map((lvl, idx) => h('div', { key: idx, className: `contrib-cell ${lvl > 0 ? 'l' + lvl : ''}` })))
+                h(
+                  'div',
+                  { className: 'section-card-head' },
+                  h('h2', null, 'Contribution Activity'),
+                  h('span', { className: `badge ${activity ? 'badge-green' : ''}` }, activityLoading ? 'Syncing...' : activity ? `${activity.totalEvents} live events` : 'Last 28 days')
+                ),
+                h(
+                  'div',
+                  { className: 'contrib-grid', 'aria-label': 'Live GitHub contribution heatmap' },
+                  liveHeatmap.map((cell, idx) =>
+                    h('div', {
+                      key: cell.date || idx,
+                      className: `contrib-cell ${cell.level > 0 ? 'l' + cell.level : ''}`,
+                      title: `${cell.date}: ${cell.count} GitHub event${cell.count === 1 ? '' : 's'}`,
+                    })
+                  )
+                ),
+                activity &&
+                  h(
+                    'div',
+                    { className: 'tag-row', style: { marginTop: '12px', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--text-muted)' } },
+                    h('span', null, `Push: ${activity.breakdown.pushCount}`),
+                    h('span', null, `PRs: ${activity.breakdown.prCount}`),
+                    h('span', null, `Issues: ${activity.breakdown.issueCount}`),
+                    h('span', null, `@${activity.username}`)
+                  )
               ),
               h(
                 'div',
