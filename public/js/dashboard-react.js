@@ -55,6 +55,10 @@
       title: 'Contribution Guide',
       subtitle: 'Step-by-step Git workflow and Java-powered PR readiness checker',
     },
+    'git-trainer': {
+      title: 'Git Command Trainer',
+      subtitle: 'Learn every essential Git command and practice in a safe terminal',
+    },
     'my-contribution': {
       title: 'My Contribution',
       subtitle: 'Log, update, and manage your open-source pull requests',
@@ -173,6 +177,9 @@
     }
     if (name === 'contribution-guide') {
       return h('svg', common, h('circle', { cx: 18, cy: 18, r: 3 }), h('circle', { cx: 6, cy: 6, r: 3 }), h('path', { d: 'M13 6h3a2 2 0 0 1 2 2v7' }), h('line', { x1: 6, y1: 9, x2: 6, y2: 21 }));
+    }
+    if (name === 'git-trainer') {
+      return h('svg', common, h('polyline', { points: '4 17 10 11 4 5' }), h('line', { x1: 12, y1: 19, x2: 20, y2: 19 }));
     }
     if (name === 'my-contribution') {
       return h('svg', common, h('circle', { cx: 18, cy: 18, r: 3 }), h('circle', { cx: 6, cy: 6, r: 3 }), h('path', { d: 'M6 21V9a9 9 0 0 0 9 9' }));
@@ -980,6 +987,7 @@
       { section: 'Learn & Build' },
       { id: 'project-guide', label: 'Project Guide' },
       { id: 'contribution-guide', label: 'Contribution Guide' },
+      { id: 'git-trainer', label: 'Git Trainer' },
       { section: 'Account' },
       { id: 'my-contribution', label: 'My Contribution', count: contributions.length },
       { id: 'profile', label: 'Profile' },
@@ -1384,6 +1392,12 @@
             )
           )
         );
+      }
+
+      if (activeView === 'git-trainer') {
+        return window.FirstPRGitTrainer
+          ? h(window.FirstPRGitTrainer, { onCopy: copyText })
+          : h('div', { className: 'card' }, h('p', null, 'Git Trainer module failed to load. Refresh the page.'));
       }
 
       if (activeView === 'my-contribution') {

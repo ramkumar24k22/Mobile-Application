@@ -1941,3 +1941,116 @@ button, input, select, textarea {
   border-color: rgba(88, 166, 255, 0.22);
   box-shadow: 0 12px 32px rgba(1, 4, 9, 0.4);
 }
+
+/* =====================================================================
+   Interactive Git Command Trainer & Practice Terminal
+   ===================================================================== */
+
+.trainer-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.trainer-step-pill {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  background: var(--bg-canvas-inset);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.trainer-step-pill:hover {
+  border-color: #484f58;
+  color: var(--text-primary);
+}
+
+.trainer-step-pill.active {
+  border-color: rgba(88, 166, 255, 0.65);
+  background: var(--accent-blue-bg);
+  color: var(--accent-blue);
+}
+
+.trainer-step-pill.done {
+  border-color: rgba(63, 185, 80, 0.5);
+  background: var(--accent-green-bg);
+  color: var(--accent-green);
+}
+
+.trainer-challenge-box {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: rgba(56, 139, 253, 0.08);
+  border: 1px solid rgba(88, 166, 255, 0.28);
+  border-radius: var(--radius-md);
+}
+
+.trainer-hint {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas-inset);
+  border: 1px solid var(--border-default);
+  color: var(--accent-green);
+}
+
+.trainer-terminal {
+  background: #010409;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.trainer-logs {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.trainer-log {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.trainer-log.system { color: var(--text-muted); }
+.trainer-log.input { color: var(--accent-blue); font-weight: 600; }
+.trainer-log.output { color: var(--text-secondary); }
+.trainer-log.success { color: var(--accent-green); font-weight: 600; }
+.trainer-log.error { color: var(--accent-orange); }
+
+.trainer-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-muted);
+  background: rgba(22, 27, 34, 0.65);
+}
+
+.trainer-prompt {
+  color: var(--accent-green);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.trainer-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+}
