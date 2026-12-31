@@ -1,0 +1,350 @@
+{
+  "profile": {
+    "name": "Ramkumar",
+    "username": "@ram-dev",
+    "githubUsername": "ram-dev",
+    "department": "Computer Science & Engineering",
+    "role": "Full-Stack Learner",
+    "location": "Bengaluru, India",
+    "bio": "Passionate about open source, clean UI engineering, and helping beginners ship their very first pull request.",
+    "githubUrl": "https://github.com/ram-dev",
+    "email": "aarav.dev@example.com",
+    "avatarDataUrl": "",
+    "joinedDate": "2026-08-14",
+    "goalPrs": 5,
+    "skills": [
+      "Java",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "React.js"
+    ],
+    "preferredLanguages": [
+      "Java",
+      "JavaScript",
+      "React.js"
+    ],
+    "preferredDifficulty": "Beginner"
+  },
+  "issues": [
+    {
+      "id": "ISS-101",
+      "repo": "firstpr-community/spring-starter-kit",
+      "title": "Add Javadoc comments for AuthTokenValidator helper methods",
+      "language": "Java",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "documentation",
+        "java"
+      ],
+      "comments": 4,
+      "stars": 1240,
+      "updatedAt": "2h ago",
+      "description": "Several public methods in AuthTokenValidator lack clear Javadoc descriptions, parameter tags, and return documentation. Great first contribution for Java developers.",
+      "estimatedMinutes": 25,
+      "claimed": false,
+      "bookmarked": true
+    },
+    {
+      "id": "ISS-102",
+      "repo": "openui/dark-tokens-css",
+      "title": "Fix focus-visible outline contrast on secondary outline buttons",
+      "language": "CSS",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "accessibility",
+        "css"
+      ],
+      "comments": 2,
+      "stars": 890,
+      "updatedAt": "4h ago",
+      "description": "Keyboard focus indicators on .btn-secondary are difficult to see in dark mode. Update focus-visible ring to meet WCAG AA contrast requirements.",
+      "estimatedMinutes": 20,
+      "claimed": true,
+      "bookmarked": true
+    },
+    {
+      "id": "ISS-103",
+      "repo": "expressjs-examples/rest-api-template",
+      "title": "Add health-check route returning uptime and service version",
+      "language": "Node.js",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "enhancement",
+        "express"
+      ],
+      "comments": 6,
+      "stars": 2150,
+      "updatedAt": "1d ago",
+      "description": "Expose GET /health returning JSON with status, uptimeSeconds, and package version so container orchestrators can monitor readiness.",
+      "estimatedMinutes": 35,
+      "claimed": false,
+      "bookmarked": false
+    },
+    {
+      "id": "ISS-104",
+      "repo": "devdocs-hub/getting-started-html",
+      "title": "Improve semantic landmarks on the keyboard shortcuts page",
+      "language": "HTML",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "html",
+        "a11y"
+      ],
+      "comments": 1,
+      "stars": 640,
+      "updatedAt": "6h ago",
+      "description": "Replace generic container divs with semantic main, nav, section, and article elements for better screen-reader navigation.",
+      "estimatedMinutes": 30,
+      "claimed": false,
+      "bookmarked": false
+    },
+    {
+      "id": "ISS-105",
+      "repo": "algo-garden/java-collections-lab",
+      "title": "Add unit tests for Trie autocomplete edge cases",
+      "language": "Java",
+      "difficulty": "Intermediate",
+      "labels": [
+        "help wanted",
+        "testing",
+        "java"
+      ],
+      "comments": 8,
+      "stars": 3420,
+      "updatedAt": "5h ago",
+      "description": "Write JUnit tests covering empty prefix queries, uppercase normalization, and non-existent prefix lookups in PrefixTrie.",
+      "estimatedMinutes": 50,
+      "claimed": false,
+      "bookmarked": true
+    },
+    {
+      "id": "ISS-106",
+      "repo": "node-cli-tools/changelog-spark",
+      "title": "Support --dry-run flag before writing CHANGELOG.md",
+      "language": "JavaScript",
+      "difficulty": "Intermediate",
+      "labels": [
+        "help wanted",
+        "feature",
+        "node.js"
+      ],
+      "comments": 5,
+      "stars": 1780,
+      "updatedAt": "12h ago",
+      "description": "Allow developers to preview generated release notes in stdout without modifying CHANGELOG.md on disk when --dry-run is passed.",
+      "estimatedMinutes": 45,
+      "claimed": false,
+      "bookmarked": false
+    },
+    {
+      "id": "ISS-107",
+      "repo": "firstpr-community/readme-gallery",
+      "title": "Add mobile responsive preview grid for profile templates",
+      "language": "CSS",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "ui",
+        "responsive"
+      ],
+      "comments": 3,
+      "stars": 980,
+      "updatedAt": "1d ago",
+      "description": "On screens narrower than 640px, template cards overflow horizontally. Switch grid to single-column with comfortable padding.",
+      "estimatedMinutes": 25,
+      "claimed": false,
+      "bookmarked": false
+    },
+    {
+      "id": "ISS-108",
+      "repo": "express-kit/rate-limit-docs",
+      "title": "Add example showing custom JSON error payload for 429 responses",
+      "language": "Express.js",
+      "difficulty": "Beginner",
+      "labels": [
+        "good first issue",
+        "documentation",
+        "express"
+      ],
+      "comments": 2,
+      "stars": 1520,
+      "updatedAt": "3d ago",
+      "description": "Developers frequently ask how to return a structured JSON body when rate limits are exceeded. Add a concise Express example snippet.",
+      "estimatedMinutes": 20,
+      "claimed": false,
+      "bookmarked": false
+    }
+  ],
+  "contributions": [
+    {
+      "id": "PR-204",
+      "repo": "openui/dark-tokens-css",
+      "title": "fix(a11y): improve focus-visible contrast on outline buttons",
+      "branch": "fix/focus-visible-contrast",
+      "status": "Open",
+      "date": "2026-12-29",
+      "issueId": "ISS-102",
+      "prNumber": "#418",
+      "notes": "Updated CSS token and tested keyboard navigation in Chrome and Firefox."
+    },
+    {
+      "id": "PR-198",
+      "repo": "firstpr-community/welcome-bot",
+      "title": "docs: clarify local Node.js setup steps in CONTRIBUTING.md",
+      "branch": "docs/local-setup-steps",
+      "status": "Merged",
+      "date": "2026-12-22",
+      "issueId": "ISS-089",
+      "prNumber": "#112",
+      "notes": "Merged by maintainer with positive feedback on clarity."
+    },
+    {
+      "id": "PR-185",
+      "repo": "algo-garden/java-collections-lab",
+      "title": "test(math): cover negative inputs in BinarySearch helper",
+      "branch": "test/binary-search-negatives",
+      "status": "Merged",
+      "date": "2026-12-14",
+      "issueId": "ISS-071",
+      "prNumber": "#274",
+      "notes": "Added 4 edge-case test assertions."
+    },
+    {
+      "id": "PR-209",
+      "repo": "expressjs-examples/rest-api-template",
+      "title": "feat(health): draft readiness endpoint payload schema",
+      "branch": "feat/health-endpoint",
+      "status": "Draft",
+      "date": "2026-12-30",
+      "issueId": "ISS-103",
+      "prNumber": "#305",
+      "notes": "Waiting to add uptime test before marking ready for review."
+    }
+  ],
+  "projectGuides": [
+    {
+      "id": "PG-1",
+      "name": "firstpr-community/spring-starter-kit",
+      "stack": [
+        "Java 17",
+        "Maven",
+        "JUnit 5"
+      ],
+      "difficulty": "Beginner",
+      "setupTime": "5 min",
+      "description": "A clean Java backend template with authentication helpers, DTO mappers, and comprehensive unit test examples.",
+      "commands": [
+        "git clone https://github.com/firstpr-community/spring-starter-kit.git",
+        "cd spring-starter-kit",
+        "mvn test"
+      ],
+      "keyFolders": [
+        "src/main/java",
+        "src/test/java",
+        "docs/architecture.md"
+      ]
+    },
+    {
+      "id": "PG-2",
+      "name": "expressjs-examples/rest-api-template",
+      "stack": [
+        "Node.js",
+        "Express.js",
+        "REST"
+      ],
+      "difficulty": "Beginner",
+      "setupTime": "3 min",
+      "description": "Production-ready Express.js REST API boilerplate featuring clean routing, validation middleware, and error handling.",
+      "commands": [
+        "git clone https://github.com/expressjs-examples/rest-api-template.git",
+        "cd rest-api-template && npm install",
+        "npm run dev"
+      ],
+      "keyFolders": [
+        "src/routes",
+        "src/middleware",
+        "tests/"
+      ]
+    },
+    {
+      "id": "PG-3",
+      "name": "openui/dark-tokens-css",
+      "stack": [
+        "HTML5",
+        "CSS3",
+        "Design Tokens"
+      ],
+      "difficulty": "Beginner",
+      "setupTime": "2 min",
+      "description": "Accessible dark-mode CSS variable system inspired by GitHub Primer design tokens and developer dashboards.",
+      "commands": [
+        "git clone https://github.com/openui/dark-tokens-css.git",
+        "cd dark-tokens-css",
+        "npx serve public"
+      ],
+      "keyFolders": [
+        "tokens/",
+        "components/",
+        "examples/"
+      ]
+    },
+    {
+      "id": "PG-4",
+      "name": "algo-garden/java-collections-lab",
+      "stack": [
+        "Java 17",
+        "Algorithms",
+        "JUnit"
+      ],
+      "difficulty": "Intermediate",
+      "setupTime": "5 min",
+      "description": "Curated data structures and algorithm implementations written in readable modern Java with visual walkthroughs.",
+      "commands": [
+        "git clone https://github.com/algo-garden/java-collections-lab.git",
+        "cd java-collections-lab",
+        "javac -d out src/*.java && java -cp out Main"
+      ],
+      "keyFolders": [
+        "src/trees",
+        "src/graphs",
+        "test/"
+      ]
+    }
+  ],
+  "contributionSteps": [
+    {
+      "step": 1,
+      "title": "Fork & Clone the Repository",
+      "summary": "Create your own copy on GitHub so you can experiment safely without touching the upstream branch.",
+      "command": "git clone https://github.com/<your-username>/<repo-name>.git",
+      "tip": "Add the original repository as 'upstream' to stay synced with new commits."
+    },
+    {
+      "step": 2,
+      "title": "Create a Feature Branch",
+      "summary": "Always create a dedicated branch with a clear prefix (feat/, fix/, docs/, or test/) before making edits.",
+      "command": "git checkout -b fix/navbar-focus-ring",
+      "tip": "Keep branch names lowercase and hyphenated for clean review workflows."
+    },
+    {
+      "step": 3,
+      "title": "Make Small, Focused Changes & Commit",
+      "summary": "Write clean code, follow the project style guide, and use a Conventional Commit message.",
+      "command": "git commit -m \"fix(a11y): improve focus-visible ring contrast\"",
+      "tip": "Smaller PRs get reviewed and merged much faster than giant multi-feature PRs."
+    },
+    {
+      "step": 4,
+      "title": "Push & Open Your Pull Request",
+      "summary": "Push your branch to your fork, reference the issue number with 'Closes #id', and run the PR Readiness Check.",
+      "command": "git push -u origin fix/navbar-focus-ring",
+      "tip": "Include screenshots for UI changes and note how you verified your fix."
+    }
+  ],
+  "savedIssues": []
+}

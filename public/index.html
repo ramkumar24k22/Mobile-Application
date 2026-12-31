@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FirstPR — Launch Your First Open-Source Pull Request</title>
+  <meta name="description" content="FirstPR is a modern GitHub-inspired full-stack platform helping developers discover beginner-friendly issues, learn git workflows, and ship their first pull request.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/styles.css?v=2">
+</head>
+<body class="landing-bg">
+  <!-- Navigation -->
+  <header class="landing-nav">
+    <div class="container landing-nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark">PR</span>
+        <span>FirstPR</span>
+      </a>
+
+      <nav class="landing-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#workflow">How It Works</a>
+        <a href="#issues-preview">Explore Issues</a>
+        <a href="#architecture">Tech Stack</a>
+      </nav>
+
+      <div class="landing-actions">
+        <a href="/dashboard#issues" class="btn btn-secondary btn-sm">Browse Issues</a>
+        <a href="/dashboard" class="btn btn-primary btn-sm">Open Dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="container hero">
+      <div>
+        <div class="hero-eyebrow">
+          <span class="badge badge-green">
+            <span class="badge-dot"></span>
+            Open Source Onboarding Platform
+          </span>
+        </div>
+        <h1>
+          Ship your <span class="gradient-text">first pull request</span> with confidence.
+        </h1>
+        <p class="hero-sub">
+          Discover curated good-first issues, follow step-by-step project guides, validate PR readiness with our Java analytics engine, and track every contribution in one sleek GitHub-inspired workspace.
+        </p>
+        <div class="hero-cta">
+          <a href="/dashboard" class="btn btn-primary btn-lg">Launch Dashboard</a>
+          <a href="/dashboard#contribution-guide" class="btn btn-secondary btn-lg">Read Contribution Guide</a>
+        </div>
+        <div class="hero-stack">
+          <span>Powered by:</span>
+          <span class="badge badge-blue">Java 17</span>
+          <span class="badge badge-green">Node.js</span>
+          <span class="badge badge-purple">Express.js</span>
+          <span class="badge">HTML5 &amp; CSS3</span>
+        </div>
+      </div>
+
+      <!-- Terminal Preview Card -->
+      <div class="hero-preview" aria-label="FirstPR Readiness Check Preview">
+        <div class="terminal-header">
+          <div class="window-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span>firstpr-cli — readiness-check</span>
+          <span class="badge badge-green" id="live-status-badge">Online</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="t-muted">$</span> git checkout -b <span class="t-blue">fix/focus-visible-contrast</span></div>
+          <div><span class="t-muted">$</span> firstpr analyze --engine java</div>
+          <div style="margin-top: 8px;"><span class="t-green">✓</span> Conventional commit format detected</div>
+          <div><span class="t-green">✓</span> Branch name matches kebab-case rule</div>
+          <div><span class="t-green">✓</span> Issue <span class="t-purple">#102</span> linked automatically</div>
+          <div><span class="t-orange">★</span> PR Readiness Score: <strong>96 / 100 (A+)</strong></div>
+        </div>
+        <div class="preview-divider">
+          <div class="preview-metric">
+            <strong id="stat-issues">—</strong>
+            <span>Curated Issues</span>
+          </div>
+          <div class="preview-metric">
+            <strong id="stat-projects">—</strong>
+            <span>Project Guides</span>
+          </div>
+          <div class="preview-metric">
+            <strong id="stat-prs">—</strong>
+            <span>Tracked PRs</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="container section">
+      <div class="section-header">
+        <h2>Everything you need for your first PR</h2>
+        <p>Built specifically for first-time contributors so you spend less time guessing and more time shipping clean code.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card card-hover">
+          <div class="feature-icon">⌘</div>
+          <h3>Smart Issue Discovery</h3>
+          <p>Filter beginner-friendly repositories by language and difficulty, ranked by match score from the Java recommendation engine.</p>
+        </article>
+        <article class="card card-hover">
+          <div class="feature-icon green">✓</div>
+          <h3>Project &amp; Contribution Guides</h3>
+          <p>Copy-ready clone commands, repository folder breakdowns, and a clear 4-step Git workflow right inside the dashboard.</p>
+        </article>
+        <article class="card card-hover">
+          <div class="feature-icon purple">◈</div>
+          <h3>PR Readiness &amp; Tracker</h3>
+          <p>Test your PR title, branch name, and description before pushing, then track drafts, open PRs, and merged milestones.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Workflow Section -->
+    <section id="workflow" class="container section">
+      <div class="section-header">
+        <h2>From clone to merged in 4 steps</h2>
+        <p>A repeatable workflow inspired by real-world open-source teams.</p>
+      </div>
+      <div class="grid-4">
+        <article class="card">
+          <span class="step-num">1</span>
+          <h3>Pick an Issue</h3>
+          <p>Bookmark or claim a well-scoped issue matched to Java, HTML, CSS, Node.js, or Express.js.</p>
+        </article>
+        <article class="card">
+          <span class="step-num">2</span>
+          <h3>Fork &amp; Branch</h3>
+          <p>Follow the Project Guide to clone locally and create a clean feature or fix branch.</p>
+        </article>
+        <article class="card">
+          <span class="step-num">3</span>
+          <h3>Run Readiness Check</h3>
+          <p>Score your commit message, branch name, and issue link using the Java PR analyzer.</p>
+        </article>
+        <article class="card">
+          <span class="step-num">4</span>
+          <h3>Track &amp; Grow</h3>
+          <p>Log your contribution, earn XP badges, and level up your open-source contributor tier.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Live Issues Preview -->
+    <section id="issues-preview" class="container section">
+      <div class="section-header">
+        <h2>Featured good first issues</h2>
+        <p>Loaded live from the Node.js &amp; Express.js API.</p>
+      </div>
+      <div id="landing-issues-grid" class="grid-2">
+        <div class="card">
+          <p>Loading featured issues...</p>
+        </div>
+      </div>
+      <div style="text-align: center; margin-top: 26px;">
+        <a href="/dashboard#issues" class="btn btn-secondary">Explore All Issues →</a>
+      </div>
+    </section>
+
+    <!-- Tech Stack Architecture -->
+    <section id="architecture" class="container section">
+      <div class="section-header">
+        <h2>Full-stack architecture</h2>
+        <p>Three clean layers working together seamlessly.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card">
+          <span class="badge badge-blue" style="margin-bottom: 12px;">Frontend</span>
+          <h3>HTML5 + Modern CSS3</h3>
+          <p>Responsive GitHub-inspired dark design system with collapsible sidebar navigation, zero heavy frameworks, and instant transitions.</p>
+        </article>
+        <article class="card">
+          <span class="badge badge-green" style="margin-bottom: 12px;">API Gateway</span>
+          <h3>Node.js + Express.js</h3>
+          <p>Serves static views and REST API routes for issues, bookmarks, guides, contributions CRUD, and profile management.</p>
+        </article>
+        <article class="card">
+          <span class="badge badge-purple" style="margin-bottom: 12px;">Analytics Engine</span>
+          <h3>Java 17 Microservice</h3>
+          <p>Pure JDK HTTP service powering PR readiness scoring, skill-based issue matching, contributor XP, and streak calculation.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- CTA Banner -->
+    <section class="container section">
+      <div class="cta-banner">
+        <h2>Ready to make your first contribution?</h2>
+        <p>Jump into the FirstPR dashboard to explore beginner-friendly issues, check your PR readiness, and track your open-source journey.</p>
+        <a href="/dashboard" class="btn btn-primary btn-lg">Enter FirstPR Dashboard</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="container footer-inner">
+      <div class="brand" style="font-size: 1rem;">
+        <span class="brand-mark" style="width: 28px; height: 28px; font-size: 0.78rem;">PR</span>
+        <span>FirstPR</span>
+      </div>
+      <div>Built with Java, HTML, CSS, Node.js, and Express.js</div>
+      <div><a href="/dashboard">Dashboard</a> · <a href="/dashboard#profile">Profile</a></div>
+    </div>
+  </footer>
+
+  <script src="/js/landing.js"></script>
+</body>
+</html>
