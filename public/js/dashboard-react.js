@@ -63,6 +63,10 @@
       title: 'Git Command Trainer',
       subtitle: 'Learn every essential Git command and practice in a safe terminal',
     },
+    'coding-lab': {
+      title: 'Coding Practice Center',
+      subtitle: 'Beginner-friendly exercises for Java, HTML, CSS, JavaScript & React.js',
+    },
     'my-contribution': {
       title: 'My Contribution',
       subtitle: 'Log, update, and manage your open-source pull requests',
@@ -187,6 +191,9 @@
     }
     if (name === 'git-trainer') {
       return h('svg', common, h('polyline', { points: '4 17 10 11 4 5' }), h('line', { x1: 12, y1: 19, x2: 20, y2: 19 }));
+    }
+    if (name === 'coding-lab') {
+      return h('svg', common, h('polyline', { points: '16 18 22 12 16 6' }), h('polyline', { points: '8 6 2 12 8 18' }));
     }
     if (name === 'my-contribution') {
       return h('svg', common, h('circle', { cx: 18, cy: 18, r: 3 }), h('circle', { cx: 6, cy: 6, r: 3 }), h('path', { d: 'M6 21V9a9 9 0 0 0 9 9' }));
@@ -1025,6 +1032,7 @@
       { id: 'project-guide', label: 'Project Guide' },
       { id: 'contribution-guide', label: 'Contribution Guide' },
       { id: 'git-trainer', label: 'Git Trainer' },
+      { id: 'coding-lab', label: 'Coding Lab' },
       { section: 'Account' },
       { id: 'my-contribution', label: 'My Contribution', count: contributions.length },
       { id: 'profile', label: 'Profile' },
@@ -1489,6 +1497,12 @@
         return window.FirstPRGitTrainer
           ? h(window.FirstPRGitTrainer, { onCopy: copyText })
           : h('div', { className: 'card' }, h('p', null, 'Git Trainer module failed to load. Refresh the page.'));
+      }
+
+      if (activeView === 'coding-lab') {
+        return window.FirstPRCodingCenter
+          ? h(window.FirstPRCodingCenter, { onCopy: copyText, onToast: pushToast })
+          : h('div', { className: 'card' }, h('p', null, 'Coding Practice Center failed to load. Refresh the page.'));
       }
 
       if (activeView === 'my-contribution') {
