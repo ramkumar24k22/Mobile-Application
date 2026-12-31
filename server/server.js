@@ -192,10 +192,17 @@ function detectIssueLanguage(item, requestedLanguages) {
   return requestedLanguages[0] || 'JavaScript';
 }
 
-function inferDifficulty(labels) {
-  const lower = labels.map((l) => l.toLowerCase());
-  if (lower.some((l) => l.includes('good first') || l.includes('beginner') || l.includes('easy'))) {
+function inferDifficulty(labels, title = '', body = '') {
+  const lower = (labels || []).map((l) => String(l).toLowerCase());
+  const text = `${title} ${body}`.toLowerCase();
+  if (lower.some((l) => l.includes('good first') || l.includes('beginner') || l.includes('easy') || l.includes('first-timers'))) {
     return 'Beginner';
+  }
+  if (
+    lower.some((l) => l.includes('advanced') || l.includes('hard') || l.includes('expert') || l.includes('complex') || l.includes('performance') || l.includes('security') || l.includes('architecture')) ||
+    /\b(refactor architecture|memory leak|concurrency|race condition|performance regression|migration)\b/.test(text)
+  ) {
+    return 'Advanced';
   }
   return 'Intermediate';
 }
@@ -332,14 +339,14 @@ async function fetchGitHubIssues({ languages, label = 'both', q = '', perPage = 
         repo: repoName,
         title: item.title,
         language: detectIssueLanguage(item, selectedLangs),
-        difficulty: inferDifficulty(labelNames),
+        difficulty: inferDifficulty(labelNames, item.title, rawBody),
         labels: labelNames.slice(0, 5),
         comments: item.comments || 0,
         stars: null,
         updatedAt: formatRelativeTime(item.updated_at),
         updatedTimestamp: item.updated_at ? new Date(item.updated_at).getTime() : Date.now(),
         description: rawBody ? (rawBody.length > 180 ? rawBody.slice(0, 180) + '…' : rawBody) : 'Open issue available on GitHub. Click to view full details and discussion.',
-        estimatedMinutes: inferDifficulty(labelNames) === 'Beginner' ? 30 : 45,
+        estimatedMinutes: inferDifficulty(labelNames, item.title, rawBody) === 'Beginner' ? 30 : inferDifficulty(labelNames, item.title, rawBody) === 'Advanced' ? 90 : 45,
         url: item.html_url,
         author: item.user?.login || 'community',
         source: 'github',

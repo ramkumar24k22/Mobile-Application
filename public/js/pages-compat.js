@@ -236,20 +236,29 @@
       const savedIds = new Set(state.savedIssues.map((i) => i.id));
       const issues = (data.items || [])
         .filter((it) => isEnglishText(it.title) && isEnglishText((it.body || '').slice(0, 200)))
-        .map((it) => ({
-          id: `GH-${it.number}`,
-          repo: (it.repository_url || '').split('/repos/')[1] || 'github/repo',
-          title: it.title,
-          description: ((it.body || '').replace(/\s+/g, ' ').trim() || 'Open issue on GitHub.').slice(0, 180),
-          language: langs[0] || 'Java',
-          difficulty: 'Beginner',
-          labels: (it.labels || []).map((l) => l.name).filter(isEnglishText).slice(0, 4),
-          comments: it.comments || 0,
-          url: it.html_url,
-          matchScore: 92,
-          bookmarked: savedIds.has(`GH-${it.number}`),
-          source: 'github',
-        }));
+        .map((it) => {
+          const labels = (it.labels || []).map((l) => l.name).filter(isEnglishText).slice(0, 4);
+          const lowerLabels = labels.map((l) => l.toLowerCase());
+          const diff = lowerLabels.some((l) => l.includes('good first') || l.includes('beginner') || l.includes('easy'))
+            ? 'Beginner'
+            : lowerLabels.some((l) => l.includes('advanced') || l.includes('hard') || l.includes('expert') || l.includes('security'))
+              ? 'Advanced'
+              : 'Intermediate';
+          return {
+            id: `GH-${it.number}`,
+            repo: (it.repository_url || '').split('/repos/')[1] || 'github/repo',
+            title: it.title,
+            description: ((it.body || '').replace(/\s+/g, ' ').trim() || 'Open issue on GitHub.').slice(0, 180),
+            language: langs[0] || 'Java',
+            difficulty: diff,
+            labels,
+            comments: it.comments || 0,
+            url: it.html_url,
+            matchScore: diff === 'Beginner' ? 94 : diff === 'Intermediate' ? 86 : 78,
+            bookmarked: savedIds.has(`GH-${it.number}`),
+            source: 'github',
+          };
+        });
       const totalItems = issues.length;
       return jsonResponse({
         source: 'github',

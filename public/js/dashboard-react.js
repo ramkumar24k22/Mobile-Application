@@ -81,7 +81,7 @@
         preferredLanguages: validLangs.length ? validLangs : DEFAULT_PREFS.preferredLanguages,
         issueSource: ['github', 'local', 'saved'].includes(parsed.issueSource) ? parsed.issueSource : 'github',
         label: ['both', 'good first issue', 'help wanted'].includes(parsed.label) ? parsed.label : 'both',
-        difficulty: ['all', 'Beginner', 'Intermediate'].includes(parsed.difficulty) ? parsed.difficulty : 'all',
+        difficulty: ['all', 'Beginner', 'Intermediate', 'Advanced'].includes(parsed.difficulty) ? parsed.difficulty : 'all',
         sort: ['match', 'updated', 'comments', 'title'].includes(parsed.sort) ? parsed.sort : 'match',
         limit: [4, 6, 10].includes(Number(parsed.limit)) ? Number(parsed.limit) : 6,
       };
@@ -242,6 +242,13 @@
     );
   }
 
+  function difficultyBadge(difficulty = 'Beginner') {
+    const d = String(difficulty || 'Beginner').toLowerCase();
+    const cls = d === 'advanced' ? 'badge-red' : d === 'intermediate' ? 'badge-yellow' : 'badge-green';
+    const label = d === 'advanced' ? 'Advanced' : d === 'intermediate' ? 'Intermediate' : 'Beginner';
+    return h('span', { className: `badge ${cls}`, title: `Difficulty: ${label}` }, h('span', { className: 'badge-dot' }), label);
+  }
+
   function IssueCard({ issue, onToggleSave, savingId }) {
     const githubUrl = issue.url || `https://github.com/${issue.repo}`;
     const isSaving = savingId === issue.id;
@@ -276,6 +283,7 @@
         h(
           'div',
           { className: 'tag-row' },
+          difficultyBadge(issue.difficulty),
           h('span', { className: 'badge badge-blue' }, issue.language),
           ...(issue.labels || []).map((lb, idx) => {
             const lower = String(lb).toLowerCase();
@@ -1220,7 +1228,8 @@
                 { className: 'select', value: prefs.difficulty, onChange: (e) => { setPrefs((p) => ({ ...p, difficulty: e.target.value })); setPage(1); } },
                 h('option', { value: 'all' }, 'All Levels'),
                 h('option', { value: 'Beginner' }, 'Beginner'),
-                h('option', { value: 'Intermediate' }, 'Intermediate')
+                h('option', { value: 'Intermediate' }, 'Intermediate'),
+                h('option', { value: 'Advanced' }, 'Advanced')
               ),
               h(
                 'select',

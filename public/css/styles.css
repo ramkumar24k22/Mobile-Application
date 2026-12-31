@@ -209,6 +209,12 @@ button, input, select, textarea {
   border-color: rgba(210, 153, 34, 0.35);
 }
 
+.badge-red {
+  background: rgba(248, 81, 73, 0.14);
+  color: var(--accent-red);
+  border-color: rgba(248, 81, 73, 0.38);
+}
+
 .badge-dot {
   width: 7px;
   height: 7px;
