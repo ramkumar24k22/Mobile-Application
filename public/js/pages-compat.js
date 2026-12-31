@@ -303,6 +303,29 @@
       return jsonResponse({ source: 'github', count: repos.length, repositories: repos });
     }
 
+    if (p.startsWith('/api/github/pulls/')) {
+      const user = decodeURIComponent(p.split('/').pop());
+      const q = encodeURIComponent(`type:pr author:${user}`);
+      const ghRes = await origFetch(`https://api.github.com/search/issues?q=${q}&sort=updated&order=desc&per_page=10`, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!ghRes.ok) return jsonResponse({ error: `GitHub PR search returned ${ghRes.status}` }, ghRes.status === 403 ? 429 : 503);
+      const data = await ghRes.json();
+      const pulls = (data.items || []).map((it) => ({
+        id: `GHPR-${it.number}`,
+        number: `#${it.number}`,
+        title: it.title,
+        repo: (it.repository_url || '').split('/repos/')[1] || 'github/repo',
+        status: it.pull_request?.merged_at ? 'Merged' : it.state === 'open' ? 'Open' : 'Closed',
+        url: it.html_url,
+        comments: it.comments || 0,
+        updatedAt: String(it.updated_at || '').slice(0, 10),
+        date: String(it.updated_at || '').slice(0, 10),
+        source: 'github',
+      }));
+      return jsonResponse({ source: 'github-live', username: user, totalCount: data.total_count || pulls.length, pulls });
+    }
+
     if (p.startsWith('/api/github/activity/')) {
       const user = decodeURIComponent(p.split('/').pop());
       const ghRes = await origFetch(`https://api.github.com/users/${encodeURIComponent(user)}/events/public?per_page=100`, {

@@ -594,9 +594,11 @@
     const [repoSearch, setRepoSearch] = useState('');
     const [reposCached, setReposCached] = useState(false);
 
-    // Live GitHub Contribution Activity state (real heatmap + XP level progress)
+    // Live GitHub Contribution Activity & Pull Requests state
     const [activity, setActivity] = useState(null);
     const [activityLoading, setActivityLoading] = useState(false);
+    const [livePulls, setLivePulls] = useState([]);
+    const [pullsLoading, setPullsLoading] = useState(false);
 
     // Loading & error states
     const [loadingIssues, setLoadingIssues] = useState(true);
@@ -707,17 +709,19 @@
         setContributionSteps(Array.isArray(csData?.steps) ? csData.steps : []);
         setContributions(Array.isArray(cData?.contributions) ? cData.contributions : []);
 
-        // Fetch live GitHub contribution activity & level progress automatically
+        // Fetch live GitHub contribution activity & live pull requests automatically
         if (ghUser) {
           setActivityLoading(true);
-          try {
-            const act = await apiJson(`/api/github/activity/${encodeURIComponent(ghUser)}`);
-            setActivity(act);
-          } catch {
-            setActivity(null);
-          } finally {
+          setPullsLoading(true);
+          Promise.allSettled([
+            apiJson(`/api/github/activity/${encodeURIComponent(ghUser)}`),
+            apiJson(`/api/github/pulls/${encodeURIComponent(ghUser)}`),
+          ]).then(([actRes, prRes]) => {
+            setActivity(actRes.status === 'fulfilled' ? actRes.value : null);
+            setLivePulls(prRes.status === 'fulfilled' && Array.isArray(prRes.value?.pulls) ? prRes.value.pulls : []);
             setActivityLoading(false);
-          }
+            setPullsLoading(false);
+          });
         }
       } catch (err) {
         setGlobalError(err.message || 'Unable to load dashboard data.');
@@ -1129,23 +1133,43 @@
               h(
                 'div',
                 { className: 'card' },
-                h('div', { className: 'section-card-head' }, h('h2', null, 'Recent Pull Requests'), h('button', { type: 'button', className: 'btn btn-ghost btn-sm', onClick: () => navigate('my-contribution') }, 'Manage →')),
+                h(
+                  'div',
+                  { className: 'section-card-head' },
+                  h('h2', null, 'Live Pull Requests'),
+                  h(
+                    'div',
+                    { className: 'tag-row' },
+                    h('span', { className: `badge ${livePulls.length ? 'badge-green' : ''}` }, pullsLoading ? 'Syncing...' : livePulls.length ? `${livePulls.length} live` : 'GitHub'),
+                    h('button', { type: 'button', className: 'btn btn-ghost btn-sm', onClick: fetchCoreData }, 'Refresh')
+                  )
+                ),
                 h(
                   'div',
                   { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-                  contributions.slice(0, 3).map((c) =>
-                    h(
-                      'div',
-                      { key: c.id, style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', background: 'var(--bg-canvas-inset)', border: '1px solid var(--border-muted)', borderRadius: 'var(--radius-sm)' } },
-                      h(
-                        'div',
-                        { style: { minWidth: 0 } },
-                        h('div', { style: { color: 'var(--text-primary)', fontSize: '0.86rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, c.title),
-                        h('div', { style: { color: 'var(--text-muted)', fontSize: '0.76rem', fontFamily: 'var(--font-mono)' } }, c.repo)
-                      ),
-                      statusBadge(c.status)
-                    )
-                  )
+                  pullsLoading
+                    ? h('p', { style: { fontSize: '0.84rem', color: 'var(--text-muted)' } }, 'Fetching live pull requests from GitHub...')
+                    : (livePulls.length ? livePulls.slice(0, 4) : contributions.slice(0, 4)).map((pr) =>
+                        h(
+                          'div',
+                          { key: pr.id, style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 12px', background: 'var(--bg-canvas-inset)', border: '1px solid var(--border-muted)', borderRadius: 'var(--radius-sm)' } },
+                          h(
+                            'div',
+                            { style: { minWidth: 0 } },
+                            pr.url
+                              ? h('a', { href: pr.url, target: '_blank', rel: 'noopener noreferrer', style: { color: 'var(--text-primary)', fontSize: '0.86rem', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, `${pr.title} ↗`)
+                              : h('div', { style: { color: 'var(--text-primary)', fontSize: '0.86rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, pr.title),
+                            h('div', { style: { color: 'var(--text-muted)', fontSize: '0.76rem', fontFamily: 'var(--font-mono)' } }, `${pr.repo}${pr.number ? ' · ' + pr.number : ''}${pr.updatedAt ? ' · ' + pr.updatedAt : ''}`)
+                          ),
+                          statusBadge(pr.status)
+                        )
+                      )
+                ),
+                h(
+                  'div',
+                  { style: { marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                  h('span', { style: { fontSize: '0.75rem', color: 'var(--text-muted)' } }, livePulls.length ? 'Synced from GitHub REST API' : 'Showing tracked contributions'),
+                  h('button', { type: 'button', className: 'btn btn-ghost btn-sm', onClick: () => navigate('my-contribution') }, 'Manage all →')
                 )
               )
             )

@@ -972,6 +972,62 @@ app.get('/api/github/repositories', async (req, res) => {
   }
 });
 
+// API: Live GitHub Pull Requests for a student's GitHub username
+app.get('/api/github/pulls/:username', async (req, res) => {
+  const cleanUser = String(req.params.username || '').trim().replace(/^@+/, '');
+  if (!cleanUser || !/^[a-zA-Z0-9-]+$/.test(cleanUser)) {
+    return res.status(400).json({ error: 'Invalid GitHub username format.' });
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'FirstPR-WebApp',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+
+  try {
+    const query = encodeURIComponent(`type:pr author:${cleanUser}`);
+    const data = await fetchGitHubJsonWithRetry(
+      `https://api.github.com/search/issues?q=${query}&sort=updated&order=desc&per_page=10`,
+      headers,
+      { timeoutMs: 15000, retries: 1 }
+    );
+
+    const pulls = (data.items || []).map((it) => {
+      const repo = repoFromApiUrl(it.repository_url);
+      const isMerged = Boolean(it.pull_request?.merged_at);
+      const status = isMerged ? 'Merged' : it.state === 'open' ? 'Open' : 'Closed';
+      return {
+        id: `GHPR-${it.number}`,
+        number: `#${it.number}`,
+        title: it.title,
+        repo,
+        status,
+        url: it.html_url,
+        comments: it.comments || 0,
+        updatedAt: formatRelativeTime(it.updated_at),
+        date: String(it.updated_at || '').slice(0, 10),
+        source: 'github',
+      };
+    });
+
+    res.json({
+      source: 'github-live',
+      username: cleanUser,
+      totalCount: data.total_count || pulls.length,
+      pulls,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(503).json({
+      error: `Unable to load live pull requests for @${cleanUser}: ${err.message}`,
+    });
+  }
+});
+
 // API: Real Live GitHub Contribution Activity & Level Progress
 app.get('/api/github/activity/:username', async (req, res) => {
   const cleanUser = String(req.params.username || '').trim().replace(/^@+/, '');
