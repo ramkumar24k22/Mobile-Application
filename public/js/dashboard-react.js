@@ -1327,7 +1327,7 @@
           { className: 'split-grid' },
           h(
             'div',
-            { className: 'card' },
+            { className: 'card profile-form-card' },
             h('div', { className: 'section-card-head' }, h('h2', null, 'Student Profile Details'), h('span', { className: 'badge badge-blue' }, 'React + Express API')),
             h(
               'form',
@@ -1419,37 +1419,56 @@
           ),
           h(
             'div',
-            { className: 'card', style: { height: 'fit-content' } },
+            { className: 'card profile-hero-card', style: { height: 'fit-content' } },
             h(
               'div',
-              { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '10px', paddingBottom: '18px', borderBottom: '1px solid var(--border-muted)' } },
+              { className: 'profile-cover' },
+              h('span', { className: 'profile-cover-badge' }, stats?.metrics?.tier || 'Contributor')
+            ),
+            h(
+              'div',
+              { className: 'profile-body' },
               h(
                 'div',
-                { className: 'avatar avatar-lg' },
-                activeAvatar ? h('img', { src: activeAvatar, alt: profForm.name || 'Student avatar' }) : getInitials(profForm.name || profile?.name)
+                { className: 'profile-avatar-wrap' },
+                h(
+                  'div',
+                  { className: 'profile-avatar-ring' },
+                  h(
+                    'div',
+                    { className: 'avatar avatar-lg' },
+                    activeAvatar ? h('img', { src: activeAvatar, alt: profForm.name || 'Student avatar' }) : getInitials(profForm.name || profile?.name)
+                  )
+                )
               ),
               h(
                 'div',
-                null,
-                h('h2', { style: { color: 'var(--text-primary)', fontSize: '1.2rem' } }, profForm.name || profile?.name || 'Student'),
+                { style: { textAlign: 'center', marginBottom: '12px' } },
+                h('h2', { style: { color: 'var(--text-primary)', fontSize: '1.25rem', fontWeight: 700 } }, profForm.name || profile?.name || 'Student'),
                 ghProfileUrl
-                  ? h('a', { href: ghProfileUrl, target: '_blank', rel: 'noopener noreferrer', style: { fontSize: '0.9rem', fontFamily: 'var(--font-mono)' } }, `@${displayGh} ↗`)
-                  : h('div', { style: { color: 'var(--text-muted)', fontSize: '0.9rem' } }, '@github-id')
+                  ? h('a', { href: ghProfileUrl, target: '_blank', rel: 'noopener noreferrer', style: { fontSize: '0.88rem', fontFamily: 'var(--font-mono)' } }, `@${displayGh} ↗`)
+                  : h('div', { style: { color: 'var(--text-muted)', fontSize: '0.88rem' } }, '@github-id')
               ),
-              h('span', { className: 'badge badge-purple' }, stats?.metrics?.tier || 'Contributor')
-            ),
-            h('p', { style: { margin: '16px 0', textAlign: 'center' } }, profForm.bio || profile?.bio || ''),
-            h(
-              'div',
-              { style: { fontSize: '0.86rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' } },
-              h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'Email ID: '), profForm.email || profile?.email || '—'),
-              h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'GitHub ID: '), displayGh || '—'),
-              h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'Department: '), profForm.department || profile?.department || '—'),
-              h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'Location: '), profForm.location || profile?.location || '—'),
-              ghUserStats && h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'GitHub Stats: '), `${ghUserStats.publicRepos} public repos · ${ghUserStats.followers} followers`),
-              h('div', null, h('strong', { style: { color: 'var(--text-secondary)' } }, 'GitHub Token (env): '), health?.githubTokenConfigured ? 'Configured securely' : 'Not set (optional)')
-            ),
-            h('div', { className: 'tag-row', style: { justifyContent: 'center' } }, prefs.preferredLanguages.map((lang) => h('span', { key: lang, className: 'badge badge-blue' }, lang)))
+              h('p', { style: { textAlign: 'center', fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '14px' } }, profForm.bio || profile?.bio || ''),
+              h(
+                'div',
+                { className: 'profile-mini-stats' },
+                h('div', { className: 'profile-mini-stat' }, h('strong', null, stats?.metrics?.xp ?? 0), h('span', null, 'XP Points')),
+                h('div', { className: 'profile-mini-stat' }, h('strong', null, stats?.mergedPrs ?? 0), h('span', null, 'Merged PRs')),
+                h('div', { className: 'profile-mini-stat' }, h('strong', null, prefs.preferredLanguages.length), h('span', null, 'Languages'))
+              ),
+              h(
+                'div',
+                { className: 'profile-info-list' },
+                h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'Email'), h('span', { className: 'val' }, profForm.email || profile?.email || '—')),
+                h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'GitHub ID'), h('span', { className: 'val', style: { fontFamily: 'var(--font-mono)' } }, displayGh || '—')),
+                h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'Department'), h('span', { className: 'val' }, profForm.department || profile?.department || '—')),
+                h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'Location'), h('span', { className: 'val' }, profForm.location || profile?.location || '—')),
+                ghUserStats && h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'GitHub'), h('span', { className: 'val' }, `${ghUserStats.publicRepos} repos · ${ghUserStats.followers} followers`)),
+                h('div', { className: 'profile-info-row' }, h('span', { className: 'label' }, 'Env Token'), h('span', { className: 'val', style: { color: health?.githubTokenConfigured ? 'var(--accent-green)' : 'var(--text-muted)' } }, health?.githubTokenConfigured ? 'Configured' : 'Optional'))
+              ),
+              h('div', { className: 'tag-row', style: { justifyContent: 'center' } }, prefs.preferredLanguages.map((lang) => h('span', { key: lang, className: 'badge badge-blue' }, lang)))
+            )
           )
         )
       );
