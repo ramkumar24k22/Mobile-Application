@@ -771,6 +771,177 @@ app.put('/api/profile', (req, res) => {
   res.json({ profile: store.profile, availableLanguages: ALLOWLIST_LANGUAGES });
 });
 
+const githubReposCache = new Map();
+
+function inferRepoSkills(repo) {
+  const skills = new Set();
+  if (repo.language) skills.add(repo.language);
+  const topics = Array.isArray(repo.topics) ? repo.topics : [];
+  for (const t of topics.slice(0, 6)) {
+    const clean = String(t).toLowerCase();
+    if (clean.includes('react')) skills.add('React.js');
+    else if (clean.includes('spring')) skills.add('Spring Boot');
+    else if (clean.includes('node')) skills.add('Node.js');
+    else if (clean.includes('express')) skills.add('Express.js');
+    else if (clean.includes('tailwind')) skills.add('Tailwind CSS');
+    else if (clean.includes('html')) skills.add('HTML');
+    else if (clean.includes('css')) skills.add('CSS');
+    else if (clean.includes('java') && !clean.includes('javascript')) skills.add('Java');
+    else if (clean.includes('javascript') || clean === 'js') skills.add('JavaScript');
+    else if (clean.includes('typescript') || clean === 'ts') skills.add('TypeScript');
+    else if (clean.includes('git')) skills.add('Git');
+    else if (clean.includes('docker')) skills.add('Docker');
+    else if (clean.includes('api') || clean.includes('rest')) skills.add('REST API');
+    else if (clean.includes('test') || clean.includes('junit')) skills.add('Testing');
+  }
+  skills.add('Git');
+  if (skills.size < 3) skills.add('GitHub PR Workflow');
+  return [...skills].slice(0, 5);
+}
+
+function inferRepoDifficulty(repo) {
+  const stars = Number(repo.stargazers_count || 0);
+  const topics = (repo.topics || []).map((t) => String(t).toLowerCase());
+  if (topics.some((t) => t.includes('beginner') || t.includes('first-timers') || t.includes('starter') || t.includes('good-first'))) {
+    return 'Beginner';
+  }
+  if (stars > 40000) return 'Intermediate';
+  return 'Beginner';
+}
+
+function buildAiRepoReason(repo, difficulty, skills) {
+  const starsFmt = Number(repo.stargazers_count || 0).toLocaleString();
+  const topSkills = skills.slice(0, 3).join(', ');
+  if (difficulty === 'Beginner') {
+    return `AI Pick: Active English repo (${starsFmt} stars) with beginner-friendly issues matching ${topSkills}.`;
+  }
+  return `AI Pick: High-impact project (${starsFmt} stars) ideal for leveling up in ${topSkills}.`;
+}
+
+// API: Real GitHub Repository Explorer with Stars, Forks & AI-Powered Recommendations
+app.get('/api/github/repositories', async (req, res) => {
+  const store = readStore();
+  const requested = normalizeLanguages(req.query.languages);
+  const languages = requested.length
+    ? requested
+    : store.profile.preferredLanguages || ['Java', 'JavaScript', 'React.js'];
+  const q = String(req.query.q || '').trim();
+  const limit = Math.max(2, Math.min(12, Number(req.query.limit) || 6));
+
+  const cacheKey = `repos-en::${languages.slice().sort().join('|')}::${q.toLowerCase()}::${limit}`;
+  const cached = githubReposCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < 3 * 60 * 1000) {
+    return res.json({ ...cached.data, cached: true });
+  }
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'FirstPR-WebApp',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+
+  try {
+    const langClauses = buildLanguageQuery(languages);
+    const activeClauses = (langClauses.length ? langClauses : ['language:JavaScript']).slice(0, 3);
+    const perReq = Math.max(6, Math.ceil((limit * 2) / activeClauses.length));
+
+    const requests = activeClauses.map(async (clause) => {
+      const parts = ['good-first-issues:>0', 'archived:false', clause];
+      if (q) parts.push(q);
+      const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(parts.join(' '))}&sort=stars&order=desc&per_page=${perReq}`;
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) {
+        const errText = await r.text().catch(() => '');
+        throw new Error(`GitHub Repos API ${r.status}: ${errText.slice(0, 140)}`);
+      }
+      return await r.json();
+    });
+
+    const settled = await Promise.allSettled(requests);
+    const fulfilled = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value);
+    if (!fulfilled.length) {
+      const firstErr = settled.find((s) => s.status === 'rejected')?.reason;
+      throw firstErr || new Error('GitHub Repositories API request failed');
+    }
+
+    const seen = new Set();
+    let repos = [];
+    for (const batch of fulfilled) {
+      for (const item of batch.items || []) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        const desc = (item.description || '').trim();
+        if (!isEnglishText(item.full_name) || !isEnglishText(desc)) continue;
+
+        const difficulty = inferRepoDifficulty(item);
+        const requiredSkills = inferRepoSkills(item);
+        repos.push({
+          id: `REPO-${item.id}`,
+          fullName: item.full_name,
+          description: desc || 'Open-source repository welcoming beginner contributions.',
+          url: item.html_url,
+          cloneUrl: item.clone_url || `https://github.com/${item.full_name}.git`,
+          language: item.language || languages[0] || 'JavaScript',
+          stars: item.stargazers_count || 0,
+          forks: item.forks_count || 0,
+          openIssues: item.open_issues_count || 0,
+          topics: (item.topics || []).filter(isEnglishText).slice(0, 4),
+          license: item.license?.spdx_id || 'Open Source',
+          updatedAt: formatRelativeTime(item.updated_at),
+          difficulty,
+          requiredSkills,
+          aiReason: buildAiRepoReason(item, difficulty, requiredSkills),
+        });
+      }
+    }
+
+    // Rank repositories with modular Java 17 IssueMatchRanker
+    try {
+      const rec = await callJavaService('/java/recommend', 'POST', {
+        skills: [...new Set([...(store.profile.skills || []), ...languages])],
+        issues: repos.map((r) => `${r.id}|${r.language}|${r.difficulty}`),
+      });
+      const scoreMap = new Map((rec.recommendations || []).map((x) => [x.id, x.matchScore]));
+      repos = repos.map((repo) => ({
+        ...repo,
+        matchScore: scoreMap.get(repo.id) ?? 82,
+        rankedBy: rec.computedBy || 'Java IssueMatchRanker',
+      }));
+    } catch {
+      repos = repos.map((repo) => ({
+        ...repo,
+        matchScore: 84,
+        rankedBy: 'Node.js fallback',
+      }));
+    }
+
+    repos.sort((a, b) => b.matchScore - a.matchScore || b.stars - a.stars);
+    repos = repos.slice(0, limit);
+
+    const payload = {
+      source: 'github',
+      languages,
+      count: repos.length,
+      repositories: repos,
+      fetchedAt: new Date().toISOString(),
+    };
+    githubReposCache.set(cacheKey, { ts: Date.now(), data: payload });
+    res.json({ ...payload, cached: false });
+  } catch (err) {
+    const isRateLimit = /403|429/.test(err.message);
+    res.status(isRateLimit ? 429 : 503).json({
+      source: 'github',
+      error: err.message,
+      hint: isRateLimit
+        ? 'GitHub API rate limit reached. Add GITHUB_TOKEN in .env and restart the server.'
+        : 'Unable to reach GitHub Repositories API right now. Check your connection and click Retry.',
+    });
+  }
+});
+
 // API: Real GitHub User Profile lookup (for syncing student GitHub details & avatar)
 app.get('/api/github/user/:username', async (req, res) => {
   const cleanUser = String(req.params.username || '').trim().replace(/^@+/, '');

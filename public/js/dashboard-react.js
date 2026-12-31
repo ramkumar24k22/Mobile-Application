@@ -572,6 +572,13 @@
     const [contributionSteps, setContributionSteps] = useState([]);
     const [contributions, setContributions] = useState([]);
 
+    // Live GitHub Repository Explorer state
+    const [repos, setRepos] = useState([]);
+    const [reposLoading, setReposLoading] = useState(false);
+    const [reposError, setReposError] = useState('');
+    const [repoSearch, setRepoSearch] = useState('');
+    const [reposCached, setReposCached] = useState(false);
+
     // Loading & error states
     const [loadingIssues, setLoadingIssues] = useState(true);
     const [issuesError, setIssuesError] = useState('');
@@ -726,6 +733,25 @@
       }
     }, [debouncedQuery, page, prefs]);
 
+    const fetchRepos = useCallback(async () => {
+      setReposLoading(true);
+      setReposError('');
+      try {
+        const params = new URLSearchParams({
+          languages: prefs.preferredLanguages.join(','),
+          q: repoSearch.trim(),
+          limit: '6',
+        });
+        const data = await apiJson(`/api/github/repositories?${params.toString()}`);
+        setRepos(Array.isArray(data.repositories) ? data.repositories : []);
+        setReposCached(Boolean(data.cached));
+      } catch (err) {
+        setReposError(err.message || 'Unable to load live GitHub repositories.');
+      } finally {
+        setReposLoading(false);
+      }
+    }, [prefs.preferredLanguages, repoSearch]);
+
     useEffect(() => {
       fetchCoreData();
     }, [fetchCoreData]);
@@ -733,6 +759,12 @@
     useEffect(() => {
       fetchIssues();
     }, [fetchIssues]);
+
+    useEffect(() => {
+      if (activeView === 'project-guide') {
+        fetchRepos();
+      }
+    }, [activeView, fetchRepos]);
 
     const toggleLanguage = (lang) => {
       setPrefs((prev) => {
@@ -1187,7 +1219,95 @@
         return h(
           'section',
           { className: 'view-panel active' },
-          h('div', { className: 'card', style: { marginBottom: '20px' } }, h('h2', { style: { color: 'var(--text-primary)', marginBottom: '6px' } }, 'Starter Repository Guides'), h('p', null, 'Beginner-ready repositories with clean setup commands and folder maps.')),
+          h(
+            'div',
+            { className: 'card', style: { marginBottom: '18px' } },
+            h(
+              'div',
+              { className: 'section-card-head', style: { marginBottom: '10px' } },
+              h('div', null, h('h2', { style: { color: 'var(--text-primary)', fontSize: '1.15rem' } }, 'Live GitHub Repository Explorer'), h('p', { style: { fontSize: '0.86rem', color: 'var(--text-muted)' } }, 'Real English GitHub repositories with stars, forks, difficulty levels, required skills & AI recommendations.')),
+              h('span', { className: 'badge badge-purple' }, reposCached ? 'AI Ranked · Cached' : 'AI Ranked · Live')
+            ),
+            h('div', { style: { marginBottom: '12px' } }, h(LanguageChips, { selected: prefs.preferredLanguages, onToggle: toggleLanguage })),
+            h(
+              'form',
+              {
+                className: 'filter-bar',
+                style: { marginBottom: 0 },
+                onSubmit: (e) => {
+                  e.preventDefault();
+                  fetchRepos();
+                },
+              },
+              h('input', {
+                className: 'input input-search',
+                type: 'search',
+                value: repoSearch,
+                placeholder: 'Search live repositories (e.g. spring, portfolio, ui)...',
+                onChange: (e) => setRepoSearch(e.target.value),
+              }),
+              h('button', { type: 'submit', className: 'btn btn-primary btn-sm', disabled: reposLoading }, reposLoading ? 'Searching...' : 'Explore GitHub')
+            )
+          ),
+          h(ErrorBanner, { message: reposError, onRetry: fetchRepos, onDismiss: () => setReposError('') }),
+          reposLoading
+            ? h(IssueSkeleton, { count: 4 })
+            : repos.length
+              ? h(
+                  'div',
+                  { className: 'grid-2', style: { marginBottom: '26px' } },
+                  repos.map((repo) =>
+                    h(
+                      'article',
+                      { key: repo.id, className: 'card', style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+                      h(
+                        'div',
+                        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' } },
+                        h(
+                          'div',
+                          { style: { minWidth: 0 } },
+                          h('a', { href: repo.url, target: '_blank', rel: 'noopener noreferrer', style: { fontFamily: 'var(--font-mono)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--accent-blue)' } }, `${repo.fullName} ↗`),
+                          h('div', { style: { fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' } }, `Updated ${repo.updatedAt} · ${repo.license}`)
+                        ),
+                        h('span', { className: 'badge badge-green' }, `${repo.matchScore}% AI match`)
+                      ),
+                      h('p', { style: { fontSize: '0.88rem', color: 'var(--text-secondary)' } }, repo.description),
+                      h(
+                        'div',
+                        { className: 'tag-row' },
+                        h('span', { className: 'badge badge-blue' }, repo.language),
+                        h('span', { className: `badge ${repo.difficulty === 'Beginner' ? 'badge-green' : 'badge-yellow'}` }, `${repo.difficulty} Level`),
+                        h('span', { className: 'badge' }, `★ ${repo.stars.toLocaleString()}`),
+                        h('span', { className: 'badge' }, `⑂ ${repo.forks.toLocaleString()}`),
+                        h('span', { className: 'badge' }, `${repo.openIssues} issues`)
+                      ),
+                      h(
+                        'div',
+                        { style: { fontSize: '0.82rem', color: 'var(--accent-purple)', background: 'var(--accent-purple-bg)', border: '1px solid rgba(163, 113, 247, 0.28)', borderRadius: 'var(--radius-sm)', padding: '8px 10px' } },
+                        repo.aiReason
+                      ),
+                      h(
+                        'div',
+                        null,
+                        h('div', { style: { fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' } }, 'Required Skills'),
+                        h('div', { className: 'tag-row' }, repo.requiredSkills.map((sk) => h('span', { key: sk, className: 'badge' }, sk)))
+                      ),
+                      h(
+                        'div',
+                        { className: 'code-box', style: { padding: '8px 10px', fontSize: '0.76rem' } },
+                        h('code', null, `git clone ${repo.cloneUrl}`),
+                        h('button', { type: 'button', className: 'btn btn-ghost btn-sm', onClick: () => copyText(`git clone ${repo.cloneUrl}`) }, 'Copy')
+                      ),
+                      h(
+                        'div',
+                        { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: 'auto' } },
+                        h('a', { href: `${repo.url}/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22`, target: '_blank', rel: 'noopener noreferrer', className: 'btn btn-primary btn-sm' }, 'Good First Issues ↗')
+                      )
+                    )
+                  )
+                )
+              : !reposError && h('div', { className: 'card', style: { marginBottom: '24px' } }, h('p', null, 'No live repositories loaded yet. Click "Explore GitHub" to fetch recommendations.')),
+          h('div', { className: 'card', style: { marginBottom: '16px' } }, h('h3', { style: { color: 'var(--text-primary)', marginBottom: '4px' } }, 'Starter Setup Guides'), h('p', { style: { fontSize: '0.86rem' } }, 'Quickstart command checklists for practicing locally.')),
           h(
             'div',
             { className: 'grid-2' },
