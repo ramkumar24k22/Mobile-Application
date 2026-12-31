@@ -1,5 +1,10 @@
 # FirstPR
 
+**Live Application Link (GitHub Pages):** https://ramkumar24k22.github.io/Mobile-Application/  
+**Dashboard Link:** https://ramkumar24k22.github.io/Mobile-Application/dashboard.html
+
+> **Note:** GitHub Pages hosts the static React/Tailwind frontend (`public/`). To run the full-stack backend (**Node.js + Express.js + Java 17 utility modules + live GitHub REST API proxy + AI Mentor**), run `.\start.ps1` locally or deploy the backend service to Render/Railway.
+
 A modern GitHub-inspired full-stack web application that helps students and first-time open-source contributors discover real beginner-friendly GitHub issues, prepare pull requests, and track their open-source journey.
 
 Built with **React.js 18**, **JavaScript**, **HTML5**, **CSS3**, **Tailwind CSS**, **Node.js**, **Express.js**, and **modular Java 17 backend utility services**.

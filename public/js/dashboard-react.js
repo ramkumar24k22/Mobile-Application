@@ -1497,7 +1497,7 @@
         h(
           'div',
           { className: 'sidebar-header' },
-          h('a', { href: '/', className: 'brand' }, h('span', { className: 'brand-mark' }, 'PR'), h('span', null, 'FirstPR')),
+          h('a', { href: './index.html', className: 'brand' }, h('span', { className: 'brand-mark' }, 'PR'), h('span', null, 'FirstPR')),
           h('button', { className: 'sidebar-close', 'aria-label': 'Close sidebar', onClick: () => setSidebarOpen(false) }, '×')
         ),
         h(
@@ -1530,7 +1530,7 @@
               ),
               h('div', { className: 'mini-profile-info' }, h('strong', null, profile?.name || 'Student'), h('span', null, profile?.department || stats?.metrics?.tier || 'Explorer'))
             ),
-          h('a', { href: '/', className: 'btn btn-secondary btn-sm', style: { width: '100%' } }, '← Back to Landing')
+          h('a', { href: './index.html', className: 'btn btn-secondary btn-sm', style: { width: '100%' } }, '← Back to Landing')
         )
       ),
       h(
