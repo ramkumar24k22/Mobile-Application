@@ -1519,7 +1519,7 @@
           h(
             'div',
             { className: 'card profile-form-card' },
-            h('div', { className: 'section-card-head' }, h('h2', null, 'Student Profile Details'), h('span', { className: 'badge badge-blue' }, 'React + Express API')),
+            h('div', { className: 'section-card-head' }, h('h2', null, 'Student Profile Details'), h('span', { className: 'badge badge-blue' }, 'Open Source Contribution')),
             h(
               'form',
               { onSubmit: handleProfileSubmit, className: 'form-grid' },
@@ -1726,7 +1726,7 @@
           h(
             'div',
             { className: 'topbar-right' },
-            h('span', { className: `badge ${health?.java?.status === 'ok' ? 'badge-green' : 'badge-yellow'} hide-xs` }, health?.java?.status === 'ok' ? `React + Java ${health.java.javaVersion}` : 'React + Node API'),
+            h('span', { className: `badge ${health?.java?.status === 'ok' ? 'badge-green' : 'badge-yellow'} hide-xs` }, health?.java?.status === 'ok' ? `Open Source · Java ${health.java.javaVersion}` : 'Open Source Contribution'),
             h('button', { type: 'button', className: 'btn btn-primary btn-sm', onClick: () => navigate('my-contribution') }, '+ Log PR')
           )
         ),
